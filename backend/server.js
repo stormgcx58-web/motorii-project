@@ -1,18 +1,17 @@
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 
 const app = express();
 
-// Middleware
+// ===== MIDDLEWARE =====
 app.use(cors());
 app.use(express.json());
 
-// Serve frontend files
-app.use(express.static('../frontend'));
+// ===== SERVE STATIC FILES (frontend folder) =====
+app.use(express.static(path.join(__dirname, '../frontend')));
 
 // ===== IN-MEMORY DATABASE =====
-// This works immediately without MongoDB!
-
 let memoryDB = {
     places: [
         { _id: '1', name: 'بومية الحسن', type: 'repair', lat: 33.5731, lng: -7.5898, rating: 4.8, reviews: 128, address: 'شارع الحسن الثاني، الدار البيضاء', phone: '+212522123456', hours: '8ص - 8م', distance: 0.5, icon: 'fa-wrench', color: '#F26522', bg: '#FFF3E0', isOpen: true, createdAt: new Date() },
@@ -53,7 +52,7 @@ let memoryDB = {
     }
 };
 
-// Helper functions
+// ===== HELPER FUNCTIONS =====
 function findPlaces(query = {}) {
     let results = [...memoryDB.places];
     if (query.type) results = results.filter(p => p.type === query.type);
@@ -93,7 +92,7 @@ function deletePlace(id) {
 
 // Health Check
 app.get('/api/health', (req, res) => {
-    res.json({ status: 'OK', mode: 'memory', timestamp: new Date().toISOString() });
+    res.json({ status: 'OK', mode: 'in-memory', timestamp: new Date().toISOString() });
 });
 
 // ===== PLACES =====
@@ -180,12 +179,12 @@ app.post('/api/places/:id/reviews', (req, res) => {
     res.status(201).json({ success: true, data: review });
 });
 
-// ===== SETTINGS =====
-app.get('/api/settings', (req, res) => {
+// ===== SITE DATA (Dashboard <-> Website) =====
+app.get('/api/site-data', (req, res) => {
     res.json({ success: true, data: memoryDB.settings });
 });
 
-app.put('/api/settings', (req, res) => {
+app.put('/api/site-data', (req, res) => {
     memoryDB.settings = { ...memoryDB.settings, ...req.body, updatedAt: Date.now() };
     res.json({ success: true, data: memoryDB.settings });
 });
@@ -203,16 +202,6 @@ app.get('/api/stats', (req, res) => {
             recentMessages
         }
     });
-});
-
-// ===== SITE DATA (Dashboard <-> Website) =====
-app.get('/api/site-data', (req, res) => {
-    res.json({ success: true, data: memoryDB.settings });
-});
-
-app.put('/api/site-data', (req, res) => {
-    memoryDB.settings = { ...memoryDB.settings, ...req.body, updatedAt: Date.now() };
-    res.json({ success: true, data: memoryDB.settings });
 });
 
 // ===== USERS =====
@@ -249,6 +238,6 @@ app.listen(PORT, () => {
     console.log('============================================');
     console.log('');
     console.log('✅ Ready! Open your browser and test:');
-    console.log('   http://localhost:5000/api/places');
+    console.log(`   http://localhost:${PORT}/api/places`);
     console.log('');
 });
