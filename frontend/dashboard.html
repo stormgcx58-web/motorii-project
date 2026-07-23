@@ -128,7 +128,6 @@
     </style>
 <base target="_blank">
 <base target="_blank">
-<base target="_blank">
 </head>
 <body class="font-cairo text-white antialiased">
 
@@ -1091,11 +1090,8 @@
 
             saveData(data);
             updateOverviewStats();
+            updateCharts();
             showToast('تم حفظ جميع التغييرات بنجاح!');
-            // Only update charts if we're on the overview tab
-            if (!document.getElementById('tab-overview').classList.contains('hidden')) {
-                updateCharts();
-            }
             refreshPreview();
         }
 
@@ -1111,13 +1107,8 @@
         let visitsChart, servicesChart;
 
         function initCharts() {
-            // Destroy existing charts to prevent memory leaks
-            if (visitsChart) { visitsChart.destroy(); visitsChart = null; }
-            if (servicesChart) { servicesChart.destroy(); servicesChart = null; }
-
-            const ctx1 = document.getElementById('visitsChart');
-            if (!ctx1) return;
-            visitsChart = new Chart(ctx1.getContext('2d'),
+            const ctx1 = document.getElementById('visitsChart').getContext('2d');
+            visitsChart = new Chart(ctx1, {
                 type: 'line',
                 data: {
                     labels: ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'],
@@ -1178,9 +1169,9 @@
         }
 
         function updateCharts() {
-            if (visitsChart && visitsChart.data && visitsChart.data.datasets[0]) {
+            if (visitsChart) {
                 visitsChart.data.datasets[0].data = data.stats.visitsChart;
-                visitsChart.update('none'); // 'none' = no animation to prevent lag
+                visitsChart.update();
             }
         }
 
@@ -1300,9 +1291,7 @@
         // ===== PREVIEW =====
         function refreshPreview() {
             const frame = document.getElementById('preview-frame');
-            if (frame) {
-                frame.src = frame.src;
-            }
+            frame.src = frame.src;
         }
 
         function setPreviewSize(size) {
@@ -1450,16 +1439,9 @@
             renderMessages();
             syncColors();
 
-            // Auto-save on blur (safer than change to prevent loops)
+            // Auto-save on input change (debounced)
             let timeout;
-            document.querySelectorAll('input[type="text"], input[type="url"], input[type="number"], textarea').forEach(input => {
-                input.addEventListener('blur', () => {
-                    clearTimeout(timeout);
-                    timeout = setTimeout(saveAllChanges, 300);
-                });
-            });
-            // For checkboxes, colors, and switches - use change but with longer debounce
-            document.querySelectorAll('input[type="checkbox"], input[type="color"]').forEach(input => {
+            document.querySelectorAll('input, textarea').forEach(input => {
                 input.addEventListener('change', () => {
                     clearTimeout(timeout);
                     timeout = setTimeout(saveAllChanges, 500);
@@ -1505,6 +1487,7 @@
             originalSaveAllChanges();
             // Sync to backend
             await syncToBackend();
+            refreshPreview();
         };
 
         // Auto-sync every 30 seconds
