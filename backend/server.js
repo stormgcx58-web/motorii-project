@@ -10,31 +10,31 @@ app.use(cors());
 app.use(express.json());
 
 // ===== SERVE STATIC FILES =====
-// Try multiple possible paths for frontend
-const possiblePaths = [
-    path.join(__dirname, '../frontend'),
-    path.join(__dirname, '../../frontend'),
-    path.join(__dirname, 'frontend'),
-    path.join(process.cwd(), 'frontend'),
-    path.join(process.cwd(), '../frontend'),
-    '/app/frontend',
-    '/workspace/frontend'
-];
+const staticPath = path.join(__dirname, '../frontend');
+console.log('📁 Looking for frontend at:', staticPath);
 
-let staticPath = null;
-for (const p of possiblePaths) {
-    if (fs.existsSync(p)) {
-        staticPath = p;
-        console.log(`✅ Found frontend at: ${p}`);
-        break;
-    }
-}
-
-if (staticPath) {
+if (fs.existsSync(staticPath)) {
     app.use(express.static(staticPath));
+    console.log('✅ Frontend folder found and served!');
 } else {
-    console.log('⚠️ Frontend folder not found! Serving API only.');
+    console.log('⚠️ Frontend folder not found at expected path');
 }
+
+// ===== EXPLICIT HTML ROUTES =====
+function serveHtml(filename) {
+    return (req, res) => {
+        const filePath = path.join(staticPath, filename);
+        if (fs.existsSync(filePath)) {
+            return res.sendFile(filePath);
+        }
+        res.status(404).send(`<h1>404 - ${filename} not found</h1><p>Path: ${filePath}</p>`);
+    };
+}
+
+app.get('/', serveHtml('index.html'));
+app.get('/index.html', serveHtml('index.html'));
+app.get('/dashboard.html', serveHtml('dashboard.html'));
+app.get('/app.html', serveHtml('app.html'));
 
 // ===== IN-MEMORY DATABASE =====
 let memoryDB = {
@@ -112,24 +112,6 @@ function deletePlace(id) {
     }
     return null;
 }
-
-// ===== EXPLICIT HTML ROUTES (Guaranteed to work) =====
-function serveHtml(filename) {
-    return (req, res) => {
-        if (staticPath) {
-            const filePath = path.join(staticPath, filename);
-            if (fs.existsSync(filePath)) {
-                return res.sendFile(filePath);
-            }
-        }
-        res.status(404).send(`<h1>404 - ${filename} not found</h1><p>Static path: ${staticPath}</p>`);
-    };
-}
-
-app.get('/', serveHtml('index.html'));
-app.get('/index.html', serveHtml('index.html'));
-app.get('/dashboard.html', serveHtml('dashboard.html'));
-app.get('/app.html', serveHtml('app.html'));
 
 // ===== API ROUTES =====
 
@@ -278,7 +260,7 @@ app.listen(PORT, () => {
     console.log(`🌐 Server running on: http://localhost:${PORT}`);
     console.log(`📊 API Test: http://localhost:${PORT}/api/places`);
     console.log(`💾 Mode: In-Memory (No database needed!)`);
-    console.log(`📁 Static path: ${staticPath || 'NOT FOUND'}`);
+    console.log(`📁 Static path: ${staticPath}`);
     console.log('============================================');
     console.log('');
     console.log('✅ Ready! Open your browser and test:');
