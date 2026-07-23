@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#F26522">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="description" content="موطوري - أول تطبيق خدمات الدراجات النارية في المغرب">
+    <title>موطوري Motorii</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Cairo', sans-serif; -webkit-tap-highlight-color: transparent; }
+        :root { --primary: #F26522; --secondary: #1A1A2E; --accent: #FFD700; --light: #F8F9FA; --danger: #EF4444; --success: #10B981; }
+
+        body { background: var(--light); color: var(--secondary); overflow: hidden; height: 100vh; width: 100vw; position: fixed; }
+
+        /* Splash Screen */
+        #splash { position: fixed; inset: 0; background: var(--secondary); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: opacity 0.6s ease; }
+        #splash.hidden { opacity: 0; pointer-events: none; }
+        .splash-logo { width: 100px; height: 100px; background: var(--primary); border-radius: 28px; display: flex; align-items: center; justify-content: center; margin-bottom: 24px; animation: splashPulse 1.5s ease infinite; }
+        .splash-logo i { font-size: 48px; color: white; }
+        .splash-title { color: white; font-size: 28px; font-weight: 900; }
+        .splash-subtitle { color: var(--primary); font-size: 14px; font-weight: 600; margin-top: 4px; }
+        .splash-loader { width: 40px; height: 40px; border: 3px solid rgba(255,255,255,0.1); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; margin-top: 32px; }
+        @keyframes splashPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* App Container */
+        #app { height: 100vh; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+
+        /* Header */
+        .app-header { background: white; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(0,0,0,0.05); flex-shrink: 0; z-index: 100; }
+        .app-header .logo { display: flex; align-items: center; gap: 10px; }
+        .app-header .logo-icon { width: 40px; height: 40px; background: var(--primary); border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+        .app-header .logo-icon i { color: white; font-size: 18px; }
+        .app-header .logo-text { font-size: 18px; font-weight: 800; }
+        .app-header .logo-sub { font-size: 10px; color: var(--primary); font-weight: 700; margin-top: -2px; }
+        .app-header .header-btn { width: 40px; height: 40px; border-radius: 12px; background: var(--light); display: flex; align-items: center; justify-content: center; border: none; color: var(--secondary); font-size: 16px; }
+
+        /* Main Content */
+        .app-main { flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; position: relative; }
+        .app-main::-webkit-scrollbar { display: none; }
+
+        /* Screen */
+        .screen { display: none; animation: fadeIn 0.3s ease; min-height: 100%; }
+        .screen.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Bottom Nav */
+        .bottom-nav { background: white; border-top: 1px solid rgba(0,0,0,0.05); display: flex; justify-content: space-around; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); flex-shrink: 0; z-index: 100; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 12px; border: none; background: none; color: #9CA3AF; font-size: 10px; font-weight: 600; transition: all 0.2s; position: relative; }
+        .nav-item i { font-size: 22px; margin-bottom: 2px; }
+        .nav-item.active { color: var(--primary); }
+        .nav-item.active::after { content: ''; position: absolute; top: -8px; width: 4px; height: 4px; background: var(--primary); border-radius: 50%; }
+        .nav-item .badge { position: absolute; top: 0; right: 4px; background: var(--danger); color: white; font-size: 9px; width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+
+        /* Cards */
+        .card { background: white; border-radius: 20px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.04); }
+        .service-card { display: flex; align-items: center; gap: 14px; padding: 16px; background: white; border-radius: 20px; margin-bottom: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.04); transition: transform 0.2s, box-shadow 0.2s; }
+        .service-card:active { transform: scale(0.98); }
+        .service-icon { width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .service-icon i { font-size: 24px; }
+        .service-info { flex: 1; min-width: 0; }
+        .service-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+        .service-desc { font-size: 12px; color: #6B7280; line-height: 1.5; }
+        .service-arrow { color: #D1D5DB; font-size: 14px; }
+
+        /* Search */
+        .search-bar { display: flex; align-items: center; gap: 10px; background: white; padding: 12px 16px; border-radius: 16px; margin: 12px 16px; box-shadow: 0 2px 12px rgba(0,0,0,0.04); }
+        .search-bar i { color: #9CA3AF; font-size: 16px; }
+        .search-bar input { flex: 1; border: none; background: none; font-size: 14px; outline: none; color: var(--secondary); }
+        .search-bar input::placeholder { color: #9CA3AF; }
+
+        /* Categories */
+        .categories { display: flex; gap: 8px; padding: 0 16px 12px; overflow-x: auto; scrollbar-width: none; }
+        .categories::-webkit-scrollbar { display: none; }
+        .category-chip { padding: 8px 16px; border-radius: 24px; font-size: 13px; font-weight: 600; white-space: nowrap; border: none; background: white; color: #6B7280; box-shadow: 0 2px 8px rgba(0,0,0,0.04); transition: all 0.2s; }
+        .category-chip.active { background: var(--primary); color: white; }
+
+        /* Map */
+        #map { width: 100%; height: calc(100vh - 140px); z-index: 1; }
+        .map-overlay { position: absolute; top: 16px; left: 16px; right: 16px; z-index: 500; }
+        .locate-btn { position: absolute; bottom: 100px; left: 16px; z-index: 500; width: 48px; height: 48px; background: white; border-radius: 14px; border: none; box-shadow: 0 4px 16px rgba(0,0,0,0.15); display: flex; align-items: center; justify-content: center; color: var(--primary); font-size: 18px; }
+
+        /* Place Card on Map */
+        .place-card-map { position: absolute; bottom: 90px; left: 16px; right: 16px; z-index: 500; background: white; border-radius: 20px; padding: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.15); display: none; animation: slideUp 0.3s ease; }
+        .place-card-map.show { display: block; }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* Rating Stars */
+        .stars { display: flex; gap: 2px; }
+        .stars i { font-size: 12px; color: var(--accent); }
+        .stars i.empty { color: #E5E7EB; }
+
+        /* Buttons */
+        .btn-primary { background: var(--primary); color: white; border: none; padding: 14px 24px; border-radius: 16px; font-size: 15px; font-weight: 700; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s; }
+        .btn-primary:active { transform: scale(0.98); opacity: 0.9; }
+        .btn-outline { background: white; color: var(--primary); border: 2px solid var(--primary); padding: 12px 24px; border-radius: 16px; font-size: 15px; font-weight: 700; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+        /* Profile */
+        .profile-header { background: var(--secondary); padding: 32px 16px 24px; text-align: center; color: white; }
+        .profile-avatar { width: 80px; height: 80px; background: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; font-size: 32px; font-weight: 800; border: 4px solid rgba(255,255,255,0.1); }
+        .profile-name { font-size: 20px; font-weight: 800; }
+        .profile-phone { font-size: 13px; color: rgba(255,255,255,0.6); margin-top: 4px; }
+
+        /* List items */
+        .list-item { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid rgba(0,0,0,0.04); }
+        .list-item:last-child { border-bottom: none; }
+        .list-icon { width: 40px; height: 40px; background: var(--light); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--primary); font-size: 16px; flex-shrink: 0; }
+        .list-text { flex: 1; font-size: 14px; font-weight: 600; }
+        .list-arrow { color: #D1D5DB; font-size: 12px; }
+
+        /* Emergency Button */
+        .emergency-btn { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); z-index: 200; background: var(--danger); color: white; padding: 14px 28px; border-radius: 50px; font-size: 15px; font-weight: 700; border: none; box-shadow: 0 4px 20px rgba(239,68,68,0.4); display: flex; align-items: center; gap: 8px; animation: emergencyPulse 2s infinite; }
+        @keyframes emergencyPulse { 0%, 100% { box-shadow: 0 4px 20px rgba(239,68,68,0.4); } 50% { box-shadow: 0 4px 30px rgba(239,68,68,0.7); } }
+
+        /* Modal */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; display: none; align-items: flex-end; justify-content: center; backdrop-filter: blur(4px); }
+        .modal-overlay.show { display: flex; }
+        .modal-content { background: white; width: 100%; max-height: 85vh; border-radius: 24px 24px 0 0; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); animation: modalUp 0.3s ease; overflow-y: auto; }
+        @keyframes modalUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .modal-handle { width: 40px; height: 4px; background: #E5E7EB; border-radius: 2px; margin: 0 auto 20px; }
+
+        /* Place detail */
+        .place-image { width: 100%; height: 200px; background: linear-gradient(135deg, var(--primary), var(--secondary)); border-radius: 20px; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; position: relative; overflow: hidden; }
+        .place-image i { font-size: 64px; color: rgba(255,255,255,0.3); }
+        .place-status { position: absolute; top: 12px; right: 12px; background: var(--success); color: white; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+        .place-detail-title { font-size: 22px; font-weight: 800; margin-bottom: 8px; }
+        .place-detail-rating { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+        .place-detail-rating .rating-num { font-size: 18px; font-weight: 800; color: var(--accent); }
+        .place-detail-info { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+        .place-detail-info .info-row { display: flex; align-items: center; gap: 12px; font-size: 14px; color: #6B7280; }
+        .place-detail-info .info-row i { color: var(--primary); width: 20px; }
+
+        /* Distance badge */
+        .distance-badge { background: var(--primary); color: white; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; }
+
+        /* Section padding */
+        .section-pad { padding: 16px; }
+        .section-title { font-size: 18px; font-weight: 800; margin-bottom: 16px; }
+
+        /* Nearby places list */
+        .nearby-list { padding: 0 16px; }
+        .nearby-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(0,0,0,0.04); }
+        .nearby-item:last-child { border-bottom: none; }
+        .nearby-icon { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .nearby-icon i { font-size: 20px; }
+        .nearby-info { flex: 1; min-width: 0; }
+        .nearby-name { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
+        .nearby-meta { font-size: 12px; color: #6B7280; display: flex; align-items: center; gap: 8px; }
+        .nearby-distance { font-size: 12px; font-weight: 700; color: var(--primary); }
+
+        /* Reviews */
+        .review-card { background: white; border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+        .review-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+        .review-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--primary); display: flex; align-items: center; justify-content: center; color: white; font-size: 14px; font-weight: 700; }
+        .review-name { font-size: 14px; font-weight: 700; }
+        .review-date { font-size: 11px; color: #9CA3AF; }
+        .review-text { font-size: 13px; color: #4B5563; line-height: 1.6; }
+
+        /* Add review form */
+        .review-form { background: white; border-radius: 20px; padding: 20px; }
+        .review-form textarea { width: 100%; border: 1px solid #E5E7EB; border-radius: 12px; padding: 12px; font-size: 14px; resize: none; outline: none; min-height: 100px; margin-bottom: 12px; }
+        .review-form textarea:focus { border-color: var(--primary); }
+        .star-rating-input { display: flex; gap: 8px; margin-bottom: 16px; justify-content: center; }
+        .star-rating-input i { font-size: 28px; color: #E5E7EB; cursor: pointer; transition: color 0.2s; }
+        .star-rating-input i.active { color: var(--accent); }
+
+        /* Toast */
+        .toast { position: fixed; top: 60px; left: 50%; transform: translateX(-50%) translateY(-20px); background: var(--secondary); color: white; padding: 12px 24px; border-radius: 16px; font-size: 14px; font-weight: 600; z-index: 9999; opacity: 0; transition: all 0.3s ease; pointer-events: none; white-space: nowrap; }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        /* Skeleton loading */
+        .skeleton { background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); background-size: 200% 100%; animation: skeleton 1.5s infinite; border-radius: 8px; }
+        @keyframes skeleton { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        /* Offline banner */
+        .offline-banner { background: var(--danger); color: white; text-align: center; padding: 8px; font-size: 12px; font-weight: 600; display: none; }
+        .offline-banner.show { display: block; }
+
+        /* Pull to refresh indicator */
+        .ptr-indicator { text-align: center; padding: 12px; color: #9CA3AF; font-size: 12px; display: none; }
+        .ptr-indicator.show { display: block; }
+    </style>
+<base target="_blank">
+</head>
+<body>
+
+    <!-- Splash Screen -->
+    <div id="splash">
+        <div class="splash-logo"><i class="fas fa-motorcycle"></i></div>
+        <div class="splash-title">موطوري</div>
+        <div class="splash-subtitle">Motorii</div>
+        <div class="splash-loader"></div>
+    </div>
+
+    <!-- Offline Banner -->
+    <div class="offline-banner" id="offline-banner">
+        <i class="fas fa-wifi-slash"></i> أنت غير متصل بالإنترنت - بعض الميزات قد لا تعمل
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <!-- App -->
+    <div id="app" style="display:none;">
+
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo">
+                <div class="logo-icon"><i class="fas fa-motorcycle"></i></div>
+                <div>
+                    <div class="logo-text">موطوري</div>
+                    <div class="logo-sub">Motorii</div>
+                </div>
+            </div>
+            <button class="header-btn" onclick="showScreen('notifications')">
+                <i class="fas fa-bell"></i>
+            </button>
+        </header>
+
+        <!-- Main Content -->
+        <main class="app-main" id="main-content">
+
+            <!-- ===== HOME SCREEN ===== -->
+            <div class="screen active" id="screen-home">
+                <div class="search-bar">
+                    <i class="fas fa-search"></i>
+                    <input type="text" placeholder="ابحث عن خدمة..." id="search-input" oninput="filterServices(this.value)">
+                </div>
+
+                <div class="categories">
+                    <button class="category-chip active" onclick="filterCategory('all', this)">الكل</button>
+                    <button class="category-chip" onclick="filterCategory('repair', this)">بومية</button>
+                    <button class="category-chip" onclick="filterCategory('gas', this)">بنزين</button>
+                    <button class="category-chip" onclick="filterCategory('parts', this)">قطع غيار</button>
+                    <button class="category-chip" onclick="filterCategory('rescue', this)">إنقاذ</button>
+                </div>
+
+                <div class="section-pad">
+                    <div class="section-title">الخدمات</div>
+                    <div id="services-list">
+                        <div class="service-card" onclick="showServiceDetail('repair')">
+                            <div class="service-icon" style="background:#FFF3E0;"><i class="fas fa-tools" style="color:var(--primary)"></i></div>
+                            <div class="service-info">
+                                <div class="service-title">أقرب بومية تليصانص</div>
+                                <div class="service-desc">اعثر على أقرب ورشة تصليح في ثوانٍ</div>
+                            </div>
+                            <i class="fas fa-chevron-left service-arrow"></i>
+                        </div>
+                        <div class="service-card" onclick="showServiceDetail('gas')">
+                            <div class="service-icon" style="background:#EFF6FF;"><i class="fas fa-gas-pump" style="color:#3B82F6"></i></div>
+                            <div class="service-info">
+                                <div class="service-title">أقرب محطة بنزين</div>
+                                <div class="service-desc">لا تبقى عالقاً - اعثر على الوقود القريب</div>
+                            </div>
+                            <i class="fas fa-chevron-left service-arrow"></i>
+                        </div>
+                        <div class="service-card" onclick="showServiceDetail('parts')">
+                            <div class="service-icon" style="background:#ECFDF5;"><i class="fas fa-cogs" style="color:#10B981"></i></div>
+                            <div class="service-info">
+                                <div class="service-title">أقرب مول بياس</div>
+                                <div class="service-desc">كل ما تحتاجه من قطع الغيار في مكان واحد</div>
+                            </div>
+                            <i class="fas fa-chevron-left service-arrow"></i>
+                        </div>
+                        <div class="service-card" onclick="showServiceDetail('rescue')">
+                            <div class="service-icon" style="background:#FEF2F2;"><i class="fas fa-ambulance" style="color:#EF4444"></i></div>
+                            <div class="service-info">
+                                <div class="service-title">استشارة وإنقاذ</div>
+                                <div class="service-desc">طوارئ على الطريق؟ نحن معك 24/7</div>
+                            </div>
+                            <i class="fas fa-chevron-left service-arrow"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section-pad" style="padding-top:0;">
+                    <div class="section-title">الأقرب إليك</div>
+                    <div class="nearby-list" id="nearby-list">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <div style="height:20px;"></div>
+            </div>
+
+            <!-- ===== MAP SCREEN ===== -->
+            <div class="screen" id="screen-map">
+                <div class="map-overlay">
+                    <div class="search-bar" style="margin:0;">
+                        <i class="fas fa-search"></i>
+                        <input type="text" placeholder="ابحث عن موقع...">
+                    </div>
+                </div>
+                <div id="map"></div>
+                <button class="locate-btn" onclick="locateUser()" title="موقعي الحالي">
+                    <i class="fas fa-crosshairs"></i>
+                </button>
+                <div class="place-card-map" id="place-card-map">
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <div id="map-card-icon" style="width:56px;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                            <i class="fas fa-wrench" style="font-size:24px;color:white;"></i>
+                        </div>
+                        <div style="flex:1;min-width:0;">
+                            <div style="font-size:16px;font-weight:700;" id="map-card-name">بومية الحسن</div>
+                            <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+                                <div class="stars" id="map-card-stars"><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i></div>
+                                <span style="font-size:12px;color:#6B7280;" id="map-card-distance">0.5 كم</span>
+                            </div>
+                        </div>
+                        <button onclick="closeMapCard()" style="background:none;border:none;color:#9CA3AF;font-size:18px;padding:4px;"><i class="fas fa-times"></i></button>
+                    </div>
+                    <div style="display:flex;gap:8px;margin-top:14px;">
+                        <button class="btn-primary" style="flex:1;padding:10px;font-size:13px;" onclick="callPlace()">
+                            <i class="fas fa-phone"></i> اتصال
+                        </button>
+                        <button class="btn-outline" style="flex:1;padding:10px;font-size:13px;" onclick="navigateToPlace()">
+                            <i class="fas fa-directions"></i> توجيه
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== FAVORITES SCREEN ===== -->
+            <div class="screen" id="screen-favorites">
+                <div class="section-pad">
+                    <div class="section-title">المفضلة</div>
+                    <div id="favorites-list">
+                        <div style="text-align:center;padding:60px 20px;color:#9CA3AF;">
+                            <i class="fas fa-heart" style="font-size:48px;margin-bottom:16px;opacity:0.3;"></i>
+                            <div style="font-size:16px;font-weight:600;margin-bottom:8px;">لا توجد مفضلات</div>
+                            <div style="font-size:13px;">اضغط على <i class="far fa-heart"></i> لإضافة موقع للمفضلة</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== PROFILE SCREEN ===== -->
+            <div class="screen" id="screen-profile">
+                <div class="profile-header">
+                    <div class="profile-avatar">م</div>
+                    <div class="profile-name">محمد العلوي</div>
+                    <div class="profile-phone">+212 6XX-XXXXXX</div>
+                </div>
+                <div class="section-pad" style="margin-top:-20px;position:relative;z-index:10;">
+                    <div class="card">
+                        <div class="list-item" onclick="showToast('قريباً')">
+                            <div class="list-icon"><i class="fas fa-user"></i></div>
+                            <div class="list-text">تعديل الملف الشخصي</div>
+                            <i class="fas fa-chevron-left list-arrow"></i>
+                        </div>
+                        <div class="list-item" onclick="showToast('قريباً')">
+                            <div class="list-icon"><i class="fas fa-map-marker-alt"></i></div>
+                            <div class="list-text">مواقعي المحفوظة</div>
+                            <i class="fas fa-chevron-left list-arrow"></i>
+                        </div>
+                        <div class="list-item" onclick="showToast('قريباً')">
+                            <div class="list-icon"><i class="fas fa-history"></i></div>
+                            <div class="list-text">سجل البحث</div>
+                            <i class="fas fa-chevron-left list-arrow"></i>
+                        </div>
+                    </div>
+
+                    <div class="card" style="margin-top:12px;">
+                        <div class="list-item" onclick="showToast('قريباً')">
+                            <div class="list-icon"><i class="fas fa-bell"></i></div>
+                            <div class="list-text">الإشعارات</div>
+                            <label class="switch" style="margin-right:auto;"><input type="checkbox" checked><span class="slider"></span></label>
+                        </div>
+                        <div class="list-item" onclick="showToast('قريباً')">
+                            <div class="list-icon"><i class="fas fa-moon"></i></div>
+                            <div class="list-text">الوضع الليلي</div>
+                            <label class="switch" style="margin-right:auto;"><input type="checkbox"><span class="slider"></span></label>
+                        </div>
+                        <div class="list-item" onclick="showToast('قريباً')">
+                            <div class="list-icon"><i class="fas fa-globe"></i></div>
+                            <div class="list-text">اللغة</div>
+                            <span style="margin-right:auto;font-size:13px;color:#9CA3AF;">العربية</span>
+                        </div>
+                    </div>
+
+                    <div class="card" style="margin-top:12px;">
+                        <div class="list-item" onclick="showToast('قريباً')">
+                            <div class="list-icon"><i class="fas fa-question-circle"></i></div>
+                            <div class="list-text">المساعدة والدعم</div>
+                            <i class="fas fa-chevron-left list-arrow"></i>
+                        </div>
+                        <div class="list-item" onclick="showToast('قريباً')">
+                            <div class="list-icon"><i class="fas fa-shield-alt"></i></div>
+                            <div class="list-text">سياسة الخصوصية</div>
+                            <i class="fas fa-chevron-left list-arrow"></i>
+                        </div>
+                        <div class="list-item" onclick="showToast('قريباً')">
+                            <div class="list-icon"><i class="fas fa-info-circle"></i></div>
+                            <div class="list-text">عن التطبيق</div>
+                            <span style="margin-right:auto;font-size:12px;color:#9CA3AF;">v1.0.0</span>
+                        </div>
+                    </div>
+
+                    <button class="btn-outline" style="margin-top:16px;color:#EF4444;border-color:#EF4444;" onclick="showToast('تم تسجيل الخروج')">
+                        <i class="fas fa-sign-out-alt"></i> تسجيل الخروج
+                    </button>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Emergency Button (shown on map) -->
+        <button class="emergency-btn" id="emergency-btn" style="display:none;" onclick="showEmergencyModal()">
+            <i class="fas fa-phone-alt"></i> طوارئ
+        </button>
+
+        <!-- Bottom Navigation -->
+        <nav class="bottom-nav">
+            <button class="nav-item active" onclick="switchTab('home', this)">
+                <i class="fas fa-home"></i>
+                <span>الرئيسية</span>
+            </button>
+            <button class="nav-item" onclick="switchTab('map', this)">
+                <i class="fas fa-map-marked-alt"></i>
+                <span>الخريطة</span>
+            </button>
+            <button class="nav-item" onclick="switchTab('favorites', this)">
+                <i class="fas fa-heart"></i>
+                <span>المفضلة</span>
+            </button>
+            <button class="nav-item" onclick="switchTab('profile', this)">
+                <i class="fas fa-user"></i>
+                <span>حسابي</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- Service Detail Modal -->
+    <div class="modal-overlay" id="service-modal" onclick="closeModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-handle"></div>
+            <div class="place-image" id="modal-image">
+                <i class="fas fa-wrench" id="modal-icon"></i>
+                <div class="place-status">مفتوح الآن</div>
+            </div>
+            <div class="place-detail-title" id="modal-title">بومية الحسن</div>
+            <div class="place-detail-rating">
+                <span class="rating-num" id="modal-rating">4.8</span>
+                <div class="stars" id="modal-stars">
+                    <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star-half-alt"></i>
+                </div>
+                <span style="font-size:13px;color:#9CA3AF;">(<span id="modal-reviews">128</span> تقييم)</span>
+            </div>
+            <div class="place-detail-info">
+                <div class="info-row"><i class="fas fa-map-marker-alt"></i><span id="modal-address">شارع الحسن الثاني، الدار البيضاء</span></div>
+                <div class="info-row"><i class="fas fa-clock"></i><span>مفتوح الآن - 8ص إلى 8م</span></div>
+                <div class="info-row"><i class="fas fa-phone"></i><span id="modal-phone">+212 5XX-XXXXXX</span></div>
+                <div class="info-row"><i class="fas fa-road"></i><span class="distance-badge" id="modal-distance">0.5 كم</span></div>
+            </div>
+            <div style="display:flex;gap:10px;margin-bottom:20px;">
+                <button class="btn-primary" style="flex:1;" onclick="callPlace()">
+                    <i class="fas fa-phone"></i> اتصال
+                </button>
+                <button class="btn-outline" style="flex:1;" onclick="navigateToPlace()">
+                    <i class="fas fa-directions"></i> توجيه
+                </button>
+            </div>
+
+            <!-- Reviews Section -->
+            <div style="border-top:1px solid rgba(0,0,0,0.05);padding-top:20px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+                    <div style="font-size:16px;font-weight:800;">التقييمات</div>
+                    <button style="background:none;border:none;color:var(--primary);font-size:13px;font-weight:700;" onclick="showAddReview()">+ إضافة تقييم</button>
+                </div>
+                <div id="reviews-list">
+                    <div class="review-card">
+                        <div class="review-header">
+                            <div class="review-avatar">ع</div>
+                            <div>
+                                <div class="review-name">عمر الفاسي</div>
+                                <div class="review-date">منذ يومين</div>
+                            </div>
+                            <div class="stars" style="margin-right:auto;"><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i></div>
+                        </div>
+                        <div class="review-text">خدمة ممتازة وسريعة! أنصح الجميع بزيارتهم.</div>
+                    </div>
+                    <div class="review-card">
+                        <div class="review-header">
+                            <div class="review-avatar" style="background:#3B82F6;">ي</div>
+                            <div>
+                                <div class="review-name">ياسين بنعلي</div>
+                                <div class="review-date">منذ أسبوع</div>
+                            </div>
+                            <div class="stars" style="margin-right:auto;"><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star empty"></i></div>
+                        </div>
+                        <div class="review-text">أسعار معقولة والعمال محترفين.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Review Modal -->
+    <div class="modal-overlay" id="review-modal" onclick="closeReviewModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-handle"></div>
+            <div style="font-size:18px;font-weight:800;text-align:center;margin-bottom:20px;">أضف تقييمك</div>
+            <div class="star-rating-input" id="star-rating-input">
+                <i class="fas fa-star" onclick="setRating(1)" data-rating="1"></i>
+                <i class="fas fa-star" onclick="setRating(2)" data-rating="2"></i>
+                <i class="fas fa-star" onclick="setRating(3)" data-rating="3"></i>
+                <i class="fas fa-star" onclick="setRating(4)" data-rating="4"></i>
+                <i class="fas fa-star" onclick="setRating(5)" data-rating="5"></i>
+            </div>
+            <textarea placeholder="اكتب تجربتك..." id="review-text-input"></textarea>
+            <button class="btn-primary" onclick="submitReview()">إرسال التقييم</button>
+        </div>
+    </div>
+
+    <!-- Emergency Modal -->
+    <div class="modal-overlay" id="emergency-modal" onclick="closeEmergencyModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()" style="text-align:center;">
+            <div class="modal-handle"></div>
+            <div style="width:80px;height:80px;background:var(--danger);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;">
+                <i class="fas fa-phone-alt" style="font-size:32px;color:white;"></i>
+            </div>
+            <div style="font-size:22px;font-weight:800;margin-bottom:8px;">طوارئ على الطريق</div>
+            <div style="font-size:14px;color:#6B7280;margin-bottom:24px;">سيتم الاتصال برقم الإنقاذ المجاني</div>
+            <a href="tel:190" class="btn-primary" style="margin-bottom:12px;text-decoration:none;">
+                <i class="fas fa-phone"></i> اتصال بـ 190
+            </a>
+            <button class="btn-outline" style="color:#6B7280;border-color:#E5E7EB;" onclick="document.getElementById('emergency-modal').classList.remove('show')">
+                إلغاء
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ===== DATA =====
+        const places = [
+            { id: 1, name: 'بومية الحسن', type: 'repair', lat: 33.5731, lng: -7.5898, rating: 4.8, reviews: 128, address: 'شارع الحسن الثاني، الدار البيضاء', phone: '+212 522-123456', hours: '8ص - 8م', distance: 0.5, icon: 'fa-wrench', color: '#F26522', bg: '#FFF3E0' },
+            { id: 2, name: 'بومية الكبير', type: 'repair', lat: 33.5890, lng: -7.6100, rating: 4.5, reviews: 89, address: 'شارع محمد السادس، الدار البيضاء', phone: '+212 522-234567', hours: '9ص - 7م', distance: 1.2, icon: 'fa-wrench', color: '#F26522', bg: '#FFF3E0' },
+            { id: 3, name: 'محطة طوطال', type: 'gas', lat: 33.5600, lng: -7.5800, rating: 4.3, reviews: 256, address: 'شارع الحسن الثاني، الدار البيضاء', phone: '+212 522-345678', hours: '24/7', distance: 1.2, icon: 'fa-gas-pump', color: '#3B82F6', bg: '#EFF6FF' },
+            { id: 4, name: 'محطة شل', type: 'gas', lat: 33.5850, lng: -7.5950, rating: 4.1, reviews: 178, address: 'شارع الزرقطوني، الدار البيضاء', phone: '+212 522-456789', hours: '24/7', distance: 2.0, icon: 'fa-gas-pump', color: '#3B82F6', bg: '#EFF6FF' },
+            { id: 5, name: 'مول بياس الكبير', type: 'parts', lat: 33.5700, lng: -7.6000, rating: 4.6, reviews: 95, address: 'سوق الحد، الدار البيضاء', phone: '+212 522-567890', hours: '9ص - 8م', distance: 2.0, icon: 'fa-cogs', color: '#10B981', bg: '#ECFDF5' },
+            { id: 6, name: 'قطع غيار الدراجات', type: 'parts', lat: 33.5800, lng: -7.5700, rating: 4.2, reviews: 67, address: 'شارع الفداء، الدار البيضاء', phone: '+212 522-678901', hours: '8ص - 6م', distance: 0.8, icon: 'fa-cogs', color: '#10B981', bg: '#ECFDF5' },
+            { id: 7, name: 'خدمة إنقاذ سريع', type: 'rescue', lat: 33.5750, lng: -7.5850, rating: 4.9, reviews: 45, address: 'الدار البيضاء (متنقل)', phone: '+212 661-123456', hours: '24/7', distance: 0.3, icon: 'fa-ambulance', color: '#EF4444', bg: '#FEF2F2' },
+            { id: 8, name: 'إنقاذ الطرق', type: 'rescue', lat: 33.5900, lng: -7.6050, rating: 4.4, reviews: 32, address: 'الدار البيضاء (متنقل)', phone: '+212 661-234567', hours: '24/7', distance: 2.5, icon: 'fa-ambulance', color: '#EF4444', bg: '#FEF2F2' },
+        ];
+
+        const serviceTypes = {
+            repair: { title: 'بومية تليصانص', icon: 'fa-wrench', color: '#F26522', bg: '#FFF3E0' },
+            gas: { title: 'محطة بنزين', icon: 'fa-gas-pump', color: '#3B82F6', bg: '#EFF6FF' },
+            parts: { title: 'مول بياس', icon: 'fa-cogs', color: '#10B981', bg: '#ECFDF5' },
+            rescue: { title: 'إنقاذ', icon: 'fa-ambulance', color: '#EF4444', bg: '#FEF2F2' }
+        };
+
+        let map = null;
+        let markers = [];
+        let userLocation = null;
+        let currentPlace = null;
+        let currentRating = 0;
+        let favorites = JSON.parse(localStorage.getItem('motorii_favorites') || '[]');
+
+        // ===== SPLASH SCREEN =====
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                document.getElementById('splash').classList.add('hidden');
+                document.getElementById('app').style.display = 'flex';
+                setTimeout(() => {
+                    document.getElementById('splash').style.display = 'none';
+                }, 600);
+            }, 2000);
+        });
+
+        // ===== NAVIGATION =====
+        function switchTab(tab, btn) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById('screen-' + tab).classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            const emergencyBtn = document.getElementById('emergency-btn');
+            emergencyBtn.style.display = tab === 'map' ? 'flex' : 'none';
+
+            if (tab === 'map') {
+                setTimeout(initMap, 100);
+            }
+            if (tab === 'favorites') {
+                renderFavorites();
+            }
+        }
+
+        function showScreen(name) {
+            showToast('قريباً: ' + name);
+        }
+
+        // ===== TOAST =====
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2500);
+        }
+
+        // ===== MAP =====
+        function initMap() {
+            if (map) {
+                map.invalidateSize();
+                return;
+            }
+
+            // Default to Casablanca
+            const defaultLat = 33.5731;
+            const defaultLng = -7.5898;
+
+            map = L.map('map', { zoomControl: false }).setView([defaultLat, defaultLng], 13);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap',
+                maxZoom: 19
+            }).addTo(map);
+
+            // Add place markers
+            places.forEach(place => {
+                const marker = L.marker([place.lat, place.lng], {
+                    icon: L.divIcon({
+                        className: 'custom-marker',
+                        html: `<div style="background:${place.color};width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3);"><i class="fas ${place.icon}" style="color:white;font-size:14px;"></i></div>`,
+                        iconSize: [36, 36],
+                        iconAnchor: [18, 18]
+                    })
+                }).addTo(map);
+
+                marker.on('click', () => showMapCard(place));
+                markers.push(marker);
+            });
+
+            // Try to get user location
+            locateUser();
+        }
+
+        function locateUser() {
+            if (!navigator.geolocation) {
+                showToast('GPS غير متوفر');
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    userLocation = [pos.coords.latitude, pos.coords.longitude];
+                    if (map) {
+                        map.setView(userLocation, 15);
+                        L.marker(userLocation, {
+                            icon: L.divIcon({
+                                className: 'user-marker',
+                                html: '<div style="background:#3B82F6;width:16px;height:16px;border-radius:50%;border:3px solid white;box-shadow:0 0 0 4px rgba(59,130,246,0.3);"></div>',
+                                iconSize: [16, 16],
+                                iconAnchor: [8, 8]
+                            })
+                        }).addTo(map);
+                    }
+                    showToast('تم تحديد موقعك');
+                },
+                () => showToast('تعذر تحديد الموقع'),
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
+        }
+
+        function showMapCard(place) {
+            currentPlace = place;
+            const card = document.getElementById('place-card-map');
+            document.getElementById('map-card-name').textContent = place.name;
+            document.getElementById('map-card-distance').textContent = place.distance + ' كم';
+
+            const iconDiv = document.getElementById('map-card-icon');
+            iconDiv.style.background = place.color;
+            iconDiv.innerHTML = `<i class="fas ${place.icon}" style="font-size:24px;color:white;"></i>`;
+
+            const starsDiv = document.getElementById('map-card-stars');
+            starsDiv.innerHTML = renderStars(place.rating);
+
+            card.classList.add('show');
+        }
+
+        function closeMapCard() {
+            document.getElementById('place-card-map').classList.remove('show');
+        }
+
+        // ===== SERVICE DETAIL =====
+        function showServiceDetail(type) {
+            const place = places.find(p => p.type === type);
+            if (!place) return;
+            currentPlace = place;
+
+            const modal = document.getElementById('service-modal');
+            document.getElementById('modal-title').textContent = place.name;
+            document.getElementById('modal-rating').textContent = place.rating;
+            document.getElementById('modal-reviews').textContent = place.reviews;
+            document.getElementById('modal-address').textContent = place.address;
+            document.getElementById('modal-phone').textContent = place.phone;
+            document.getElementById('modal-distance').textContent = place.distance + ' كم';
+            document.getElementById('modal-stars').innerHTML = renderStars(place.rating);
+
+            const img = document.getElementById('modal-image');
+            img.style.background = `linear-gradient(135deg, ${place.color}, ${place.color}dd)`;
+            document.getElementById('modal-icon').className = `fas ${place.icon}`;
+
+            modal.classList.add('show');
+        }
+
+        function closeModal(e) {
+            if (e.target === e.currentTarget) {
+                e.target.classList.remove('show');
+            }
+        }
+
+        function callPlace() {
+            if (currentPlace) {
+                window.location.href = 'tel:' + currentPlace.phone.replace(/\s/g, '');
+            }
+        }
+
+        function navigateToPlace() {
+            if (currentPlace) {
+                const url = `https://www.google.com/maps/dir/?api=1&destination=${currentPlace.lat},${currentPlace.lng}`;
+                window.open(url, '_blank');
+            }
+        }
+
+        // ===== STARS =====
+        function renderStars(rating) {
+            let html = '';
+            for (let i = 1; i <= 5; i++) {
+                if (i <= Math.floor(rating)) {
+                    html += '<i class="fas fa-star"></i>';
+                } else if (i === Math.ceil(rating) && rating % 1 !== 0) {
+                    html += '<i class="fas fa-star-half-alt"></i>';
+                } else {
+                    html += '<i class="fas fa-star empty"></i>';
+                }
+            }
+            return html;
+        }
+
+        // ===== FILTER =====
+        function filterCategory(type, btn) {
+            document.querySelectorAll('.category-chip').forEach(c => c.classList.remove('active'));
+            btn.classList.add('active');
+
+            const list = document.getElementById('services-list');
+            const filtered = type === 'all' ? places : places.filter(p => p.type === type);
+
+            list.innerHTML = filtered.map(place => `
+                <div class="service-card" onclick="showServiceDetail('${place.type}')">
+                    <div class="service-icon" style="background:${place.bg};">
+                        <i class="fas ${place.icon}" style="color:${place.color}"></i>
+                    </div>
+                    <div class="service-info">
+                        <div class="service-title">${place.name}</div>
+                        <div class="service-desc">${place.address}</div>
+                    </div>
+                    <div style="text-align:center;">
+                        <div style="font-size:13px;font-weight:700;color:${place.color};">${place.distance} كم</div>
+                        <div class="stars" style="margin-top:2px;">${renderStars(place.rating)}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterServices(query) {
+            const list = document.getElementById('services-list');
+            if (!query) {
+                filterCategory('all', document.querySelector('.category-chip.active'));
+                return;
+            }
+            const filtered = places.filter(p => p.name.includes(query) || p.address.includes(query));
+            list.innerHTML = filtered.map(place => `
+                <div class="service-card" onclick="showServiceDetail('${place.type}')">
+                    <div class="service-icon" style="background:${place.bg};">
+                        <i class="fas ${place.icon}" style="color:${place.color}"></i>
+                    </div>
+                    <div class="service-info">
+                        <div class="service-title">${place.name}</div>
+                        <div class="service-desc">${place.address}</div>
+                    </div>
+                    <div style="text-align:center;">
+                        <div style="font-size:13px;font-weight:700;color:${place.color};">${place.distance} كم</div>
+                        <div class="stars" style="margin-top:2px;">${renderStars(place.rating)}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ===== NEARBY LIST =====
+        function renderNearby() {
+            const sorted = [...places].sort((a, b) => a.distance - b.distance).slice(0, 5);
+            document.getElementById('nearby-list').innerHTML = sorted.map(place => `
+                <div class="nearby-item" onclick="showPlaceById(${place.id})">
+                    <div class="nearby-icon" style="background:${place.bg};">
+                        <i class="fas ${place.icon}" style="color:${place.color}"></i>
+                    </div>
+                    <div class="nearby-info">
+                        <div class="nearby-name">${place.name}</div>
+                        <div class="nearby-meta">
+                            <span class="stars">${renderStars(place.rating)}</span>
+                            <span>${place.reviews} تقييم</span>
+                        </div>
+                    </div>
+                    <div class="nearby-distance">${place.distance} كم</div>
+                </div>
+            `).join('');
+        }
+
+        function showPlaceById(id) {
+            currentPlace = places.find(p => p.id === id);
+            if (currentPlace) {
+                showServiceDetail(currentPlace.type);
+            }
+        }
+
+        // ===== REVIEWS =====
+        function showAddReview() {
+            document.getElementById('review-modal').classList.add('show');
+        }
+
+        function closeReviewModal(e) {
+            if (e.target === e.currentTarget) {
+                e.target.classList.remove('show');
+            }
+        }
+
+        function setRating(n) {
+            currentRating = n;
+            document.querySelectorAll('#star-rating-input i').forEach((star, i) => {
+                star.classList.toggle('active', i < n);
+            });
+        }
+
+        function submitReview() {
+            const text = document.getElementById('review-text-input').value;
+            if (!currentRating) { showToast('اختر التقييم'); return; }
+            if (!text.trim()) { showToast('اكتب التعليق'); return; }
+
+            showToast('تم إرسال التقييم بنجاح!');
+            document.getElementById('review-modal').classList.remove('show');
+            document.getElementById('review-text-input').value = '';
+            currentRating = 0;
+            document.querySelectorAll('#star-rating-input i').forEach(s => s.classList.remove('active'));
+        }
+
+        // ===== FAVORITES =====
+        function toggleFavorite(placeId) {
+            const idx = favorites.indexOf(placeId);
+            if (idx > -1) {
+                favorites.splice(idx, 1);
+                showToast('تم الإزالة من المفضلة');
+            } else {
+                favorites.push(placeId);
+                showToast('تم الإضافة للمفضلة');
+            }
+            localStorage.setItem('motorii_favorites', JSON.stringify(favorites));
+            renderFavorites();
+        }
+
+        function renderFavorites() {
+            const list = document.getElementById('favorites-list');
+            const favPlaces = places.filter(p => favorites.includes(p.id));
+
+            if (favPlaces.length === 0) {
+                list.innerHTML = `
+                    <div style="text-align:center;padding:60px 20px;color:#9CA3AF;">
+                        <i class="fas fa-heart" style="font-size:48px;margin-bottom:16px;opacity:0.3;"></i>
+                        <div style="font-size:16px;font-weight:600;margin-bottom:8px;">لا توجد مفضلات</div>
+                        <div style="font-size:13px;">اضغط على <i class="far fa-heart"></i> لإضافة موقع للمفضلة</div>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = favPlaces.map(place => `
+                <div class="service-card" onclick="showPlaceById(${place.id})">
+                    <div class="service-icon" style="background:${place.bg};">
+                        <i class="fas ${place.icon}" style="color:${place.color}"></i>
+                    </div>
+                    <div class="service-info">
+                        <div class="service-title">${place.name}</div>
+                        <div class="service-desc">${place.address}</div>
+                    </div>
+                    <button onclick="event.stopPropagation();toggleFavorite(${place.id})" style="background:none;border:none;color:#EF4444;font-size:20px;padding:8px;">
+                        <i class="fas fa-heart"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // ===== EMERGENCY =====
+        function showEmergencyModal() {
+            document.getElementById('emergency-modal').classList.add('show');
+        }
+
+        function closeEmergencyModal(e) {
+            if (e.target === e.currentTarget) {
+                e.target.classList.remove('show');
+            }
+        }
+
+        // ===== OFFLINE DETECTION =====
+        function updateOnlineStatus() {
+            const banner = document.getElementById('offline-banner');
+            if (navigator.onLine) {
+                banner.classList.remove('show');
+            } else {
+                banner.classList.add('show');
+            }
+        }
+        window.addEventListener('online', updateOnlineStatus);
+        window.addEventListener('offline', updateOnlineStatus);
+        updateOnlineStatus();
+
+        // ===== INIT =====
+        document.addEventListener('DOMContentLoaded', () => {
+            renderNearby();
+        });
+
+        // Prevent pull-to-refresh on mobile
+        document.body.addEventListener('touchmove', function(e) {
+            if (e.target.closest('#map')) return;
+        }, { passive: true });
+    </script>
+</body>
+</html>

@@ -1,0 +1,1499 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة التحكم - موطوري Motorii</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#F26522',
+                        secondary: '#1A1A2E',
+                        accent: '#FFD700',
+                        light: '#F8F9FA',
+                        dark: '#0F0F1A',
+                    },
+                    fontFamily: { cairo: ['Cairo', 'sans-serif'] },
+                }
+            }
+        }
+    </script>
+    <style>
+        * { font-family: 'Cairo', sans-serif; }
+        html { scroll-behavior: smooth; }
+        body { background: #0F0F1A; overflow-x: hidden; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #1A1A2E; }
+        ::-webkit-scrollbar-thumb { background: #F26522; border-radius: 3px; }
+
+        .glass {
+            background: rgba(26, 26, 46, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .glass-light {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .sidebar-link {
+            transition: all 0.3s ease;
+            border-right: 3px solid transparent;
+        }
+        .sidebar-link:hover, .sidebar-link.active {
+            background: rgba(242, 101, 34, 0.1);
+            border-right-color: #F26522;
+            color: #F26522;
+        }
+        .input-field {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: all 0.3s ease;
+        }
+        .input-field:focus {
+            border-color: #F26522;
+            box-shadow: 0 0 0 3px rgba(242, 101, 34, 0.15);
+            outline: none;
+        }
+        .tab-btn {
+            transition: all 0.3s ease;
+            border-bottom: 2px solid transparent;
+        }
+        .tab-btn.active {
+            color: #F26522;
+            border-bottom-color: #F26522;
+        }
+        .color-preview {
+            width: 40px; height: 40px; border-radius: 10px;
+            border: 2px solid rgba(255,255,255,0.2);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .color-preview:hover { transform: scale(1.1); }
+
+        .stat-card {
+            background: linear-gradient(135deg, rgba(242,101,34,0.1) 0%, rgba(26,26,46,0.5) 100%);
+            border: 1px solid rgba(242,101,34,0.2);
+        }
+
+        .toast {
+            animation: slideIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .preview-frame {
+            border: none;
+            border-radius: 16px;
+            background: white;
+        }
+
+        .switch {
+            position: relative; display: inline-block;
+            width: 50px; height: 26px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255,255,255,0.1);
+            transition: .3s; border-radius: 26px;
+        }
+        .slider:before {
+            position: absolute; content: "";
+            height: 20px; width: 20px; left: 3px; bottom: 3px;
+            background: white; transition: .3s; border-radius: 50%;
+        }
+        input:checked + .slider { background: #F26522; }
+        input:checked + .slider:before { transform: translateX(24px); }
+
+        .drag-area {
+            border: 2px dashed rgba(242,101,34,0.3);
+            transition: all 0.3s;
+        }
+        .drag-area:hover, .drag-area.dragover {
+            border-color: #F26522;
+            background: rgba(242,101,34,0.05);
+        }
+    </style>
+<base target="_blank">
+<base target="_blank">
+</head>
+<body class="font-cairo text-white antialiased">
+
+    <!-- Layout -->
+    <div class="flex min-h-screen">
+
+        <!-- Sidebar -->
+        <aside id="sidebar" class="fixed lg:sticky top-0 right-0 h-screen w-72 bg-secondary border-l border-white/5 z-40 transform translate-x-full lg:translate-x-0 transition-transform duration-300 overflow-y-auto">
+            <div class="p-6">
+                <div class="flex items-center gap-3 mb-10">
+                    <div class="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
+                        <i class="fas fa-motorcycle text-white text-xl"></i>
+                    </div>
+                    <div>
+                        <span class="text-xl font-bold">موطوري</span>
+                        <span class="text-xs text-primary font-semibold block -mt-1">Dashboard</span>
+                    </div>
+                </div>
+
+                <nav class="space-y-1">
+                    <button onclick="showTab('overview')" class="sidebar-link active w-full text-right px-4 py-3 rounded-xl flex items-center gap-3 text-sm font-medium" data-tab="overview">
+                        <i class="fas fa-chart-line w-5"></i>
+                        <span>نظرة عامة</span>
+                    </button>
+                    <button onclick="showTab('content')" class="sidebar-link w-full text-right px-4 py-3 rounded-xl flex items-center gap-3 text-sm font-medium text-gray-400" data-tab="content">
+                        <i class="fas fa-edit w-5"></i>
+                        <span>تعديل المحتوى</span>
+                    </button>
+                    <button onclick="showTab('colors')" class="sidebar-link w-full text-right px-4 py-3 rounded-xl flex items-center gap-3 text-sm font-medium text-gray-400" data-tab="colors">
+                        <i class="fas fa-palette w-5"></i>
+                        <span>الألوان والتصميم</span>
+                    </button>
+                    <button onclick="showTab('links')" class="sidebar-link w-full text-right px-4 py-3 rounded-xl flex items-center gap-3 text-sm font-medium text-gray-400" data-tab="links">
+                        <i class="fas fa-link w-5"></i>
+                        <span>الروابط والتحميل</span>
+                    </button>
+                    <button onclick="showTab('stats')" class="sidebar-link w-full text-right px-4 py-3 rounded-xl flex items-center gap-3 text-sm font-medium text-gray-400" data-tab="stats">
+                        <i class="fas fa-chart-bar w-5"></i>
+                        <span>الإحصائيات</span>
+                    </button>
+                    <button onclick="showTab('messages')" class="sidebar-link w-full text-right px-4 py-3 rounded-xl flex items-center gap-3 text-sm font-medium text-gray-400" data-tab="messages">
+                        <i class="fas fa-envelope w-5"></i>
+                        <span>رسائل التواصل</span>
+                        <span id="msg-badge" class="hidden mr-auto bg-primary text-white text-xs px-2 py-0.5 rounded-full">0</span>
+                    </button>
+                    <button onclick="showTab('preview')" class="sidebar-link w-full text-right px-4 py-3 rounded-xl flex items-center gap-3 text-sm font-medium text-gray-400" data-tab="preview">
+                        <i class="fas fa-eye w-5"></i>
+                        <span>معاينة الموقع</span>
+                    </button>
+                    <button onclick="showTab('settings')" class="sidebar-link w-full text-right px-4 py-3 rounded-xl flex items-center gap-3 text-sm font-medium text-gray-400" data-tab="settings">
+                        <i class="fas fa-cog w-5"></i>
+                        <span>الإعدادات</span>
+                    </button>
+                </nav>
+
+                <div class="mt-10 pt-6 border-t border-white/10">
+                    <button onclick="exportData()" class="w-full mb-2 bg-white/5 hover:bg-white/10 text-white px-4 py-3 rounded-xl flex items-center gap-3 text-sm font-medium transition-colors">
+                        <i class="fas fa-download text-primary"></i>
+                        <span>تصدير البيانات</span>
+                    </button>
+                    <button onclick="document.getElementById('import-file').click()" class="w-full bg-white/5 hover:bg-white/10 text-white px-4 py-3 rounded-xl flex items-center gap-3 text-sm font-medium transition-colors">
+                        <i class="fas fa-upload text-primary"></i>
+                        <span>استيراد البيانات</span>
+                    </button>
+                    <input type="file" id="import-file" class="hidden" accept=".json" onchange="importData(this)">
+                </div>
+            </div>
+        </aside>
+
+        <!-- Mobile Overlay -->
+        <div id="sidebar-overlay" class="fixed inset-0 bg-black/50 z-30 hidden lg:hidden" onclick="toggleSidebar()"></div>
+
+        <!-- Main Content -->
+        <main class="flex-1 min-w-0">
+
+            <!-- Header -->
+            <header class="glass sticky top-0 z-20 px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <button onclick="toggleSidebar()" class="lg:hidden text-white text-xl p-2">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <h1 id="page-title" class="text-xl font-bold">نظرة عامة</h1>
+                </div>
+                <div class="flex items-center gap-4">
+                    <button onclick="saveAllChanges()" class="bg-primary hover:bg-orange-600 text-white px-5 py-2 rounded-xl font-bold text-sm flex items-center gap-2 transition-colors shadow-lg shadow-primary/20">
+                        <i class="fas fa-save"></i>
+                        <span class="hidden sm:inline">حفظ التغييرات</span>
+                    </button>
+                    <a href="motorii_website.html" target="_blank" class="bg-white/5 hover:bg-white/10 text-white px-4 py-2 rounded-xl text-sm flex items-center gap-2 transition-colors">
+                        <i class="fas fa-external-link-alt"></i>
+                        <span class="hidden sm:inline">عرض الموقع</span>
+                    </a>
+                </div>
+            </header>
+
+            <!-- Content Area -->
+            <div class="p-6">
+
+                <!-- Overview Tab -->
+                <div id="tab-overview" class="tab-content">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                        <div class="stat-card rounded-2xl p-6" data-aos="fade-up" data-aos-delay="0">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="w-12 h-12 bg-primary/20 rounded-xl flex items-center justify-center">
+                                    <i class="fas fa-users text-primary text-xl"></i>
+                                </div>
+                                <span class="text-green-400 text-sm font-bold">+12%</span>
+                            </div>
+                            <div class="text-3xl font-black mb-1" id="stat-users">10,420</div>
+                            <div class="text-gray-400 text-sm">مستخدم نشط</div>
+                        </div>
+
+                        <div class="stat-card rounded-2xl p-6" data-aos="fade-up" data-aos-delay="100">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="w-12 h-12 bg-blue-500/20 rounded-xl flex items-center justify-center">
+                                    <i class="fas fa-map-marker-alt text-blue-400 text-xl"></i>
+                                </div>
+                                <span class="text-green-400 text-sm font-bold">+8%</span>
+                            </div>
+                            <div class="text-3xl font-black mb-1" id="stat-locations">523</div>
+                            <div class="text-gray-400 text-sm">موقع مسجل</div>
+                        </div>
+
+                        <div class="stat-card rounded-2xl p-6" data-aos="fade-up" data-aos-delay="200">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="w-12 h-12 bg-accent/20 rounded-xl flex items-center justify-center">
+                                    <i class="fas fa-download text-accent text-xl"></i>
+                                </div>
+                                <span class="text-green-400 text-sm font-bold">+25%</span>
+                            </div>
+                            <div class="text-3xl font-black mb-1" id="stat-downloads">8,150</div>
+                            <div class="text-gray-400 text-sm">تحميل التطبيق</div>
+                        </div>
+
+                        <div class="stat-card rounded-2xl p-6" data-aos="fade-up" data-aos-delay="300">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="w-12 h-12 bg-green-500/20 rounded-xl flex items-center justify-center">
+                                    <i class="fas fa-star text-green-400 text-xl"></i>
+                                </div>
+                                <span class="text-green-400 text-sm font-bold">+0.2</span>
+                            </div>
+                            <div class="text-3xl font-black mb-1" id="stat-rating">4.8</div>
+                            <div class="text-gray-400 text-sm">متوسط التقييم</div>
+                        </div>
+                    </div>
+
+                    <div class="grid lg:grid-cols-2 gap-6 mb-8">
+                        <div class="glass rounded-2xl p-6" data-aos="fade-up">
+                            <h3 class="text-lg font-bold mb-6">زيارات الموقع (آخر 7 أيام)</h3>
+                            <canvas id="visitsChart" height="200"></canvas>
+                        </div>
+                        <div class="glass rounded-2xl p-6" data-aos="fade-up" data-aos-delay="100">
+                            <h3 class="text-lg font-bold mb-6">توزيع الخدمات</h3>
+                            <canvas id="servicesChart" height="200"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6" data-aos="fade-up">
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="text-lg font-bold">آخر النشاطات</h3>
+                            <button onclick="showTab('messages')" class="text-primary text-sm hover:underline">عرض الكل</button>
+                        </div>
+                        <div class="space-y-4" id="recent-activity">
+                            <div class="flex items-center gap-4 p-4 bg-white/5 rounded-xl">
+                                <div class="w-10 h-10 bg-primary/20 rounded-lg flex items-center justify-center flex-shrink-0">
+                                    <i class="fas fa-envelope text-primary"></i>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="font-medium text-sm">رسالة جديدة من أحمد</div>
+                                    <div class="text-gray-500 text-xs">منذ 5 دقائق</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-4 p-4 bg-white/5 rounded-xl">
+                                <div class="w-10 h-10 bg-green-500/20 rounded-lg flex items-center justify-center flex-shrink-0">
+                                    <i class="fas fa-user-plus text-green-400"></i>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="font-medium text-sm">مستخدم جديد مسجل</div>
+                                    <div class="text-gray-500 text-xs">منذ 15 دقيقة</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-4 p-4 bg-white/5 rounded-xl">
+                                <div class="w-10 h-10 bg-blue-500/20 rounded-lg flex items-center justify-center flex-shrink-0">
+                                    <i class="fas fa-map-marker-alt text-blue-400"></i>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="font-medium text-sm">موقع جديد مضاف</div>
+                                    <div class="text-gray-500 text-xs">منذ ساعة</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Content Editor Tab -->
+                <div id="tab-content" class="tab-content hidden">
+                    <div class="glass rounded-2xl p-6 mb-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-heading text-primary"></i>
+                            Hero Section
+                        </h3>
+                        <div class="grid md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">العنوان الرئيسي</label>
+                                <input type="text" id="hero-title" class="input-field w-full px-4 py-3 rounded-xl text-white" value="موطوري">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">العنوان الفرعي</label>
+                                <input type="text" id="hero-subtitle" class="input-field w-full px-4 py-3 rounded-xl text-white" value="رفيقك على الطريق">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-gray-400 mb-2">وصف Hero</label>
+                                <textarea id="hero-desc" rows="3" class="input-field w-full px-4 py-3 rounded-xl text-white resize-none">أول تطبيق في المغرب يجمع كل خدمات الدراجات النارية في مكان واحد. اعثر على أقرب ورشة، محطة وقود، أو قطع غيار بضغطة زر.</textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6 mb-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-tools text-primary"></i>
+                            قسم الخدمات
+                        </h3>
+                        <div class="space-y-6" id="services-editor">
+                            <div class="bg-white/5 rounded-xl p-4 border border-white/10">
+                                <div class="flex items-center gap-3 mb-3">
+                                    <div class="w-10 h-10 bg-orange-500/20 rounded-lg flex items-center justify-center">
+                                        <i class="fas fa-tools text-orange-400"></i>
+                                    </div>
+                                    <span class="font-bold">الخدمة 1</span>
+                                </div>
+                                <div class="grid md:grid-cols-2 gap-4">
+                                    <input type="text" id="svc1-title" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm" value="أقرب بومية تليصانص">
+                                    <input type="text" id="svc1-desc" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm" value="اعثر على أقرب ورشة تصليح في ثوانٍ. تقييمات حقيقية من مستخدمين آخرين.">
+                                </div>
+                            </div>
+                            <div class="bg-white/5 rounded-xl p-4 border border-white/10">
+                                <div class="flex items-center gap-3 mb-3">
+                                    <div class="w-10 h-10 bg-blue-500/20 rounded-lg flex items-center justify-center">
+                                        <i class="fas fa-gas-pump text-blue-400"></i>
+                                    </div>
+                                    <span class="font-bold">الخدمة 2</span>
+                                </div>
+                                <div class="grid md:grid-cols-2 gap-4">
+                                    <input type="text" id="svc2-title" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm" value="أقرب محطة بنزين">
+                                    <input type="text" id="svc2-desc" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm" value="لا تبقى عالقاً - اعثر على الوقود القريب منك مع أسعار محدّثة.">
+                                </div>
+                            </div>
+                            <div class="bg-white/5 rounded-xl p-4 border border-white/10">
+                                <div class="flex items-center gap-3 mb-3">
+                                    <div class="w-10 h-10 bg-green-500/20 rounded-lg flex items-center justify-center">
+                                        <i class="fas fa-cogs text-green-400"></i>
+                                    </div>
+                                    <span class="font-bold">الخدمة 3</span>
+                                </div>
+                                <div class="grid md:grid-cols-2 gap-4">
+                                    <input type="text" id="svc3-title" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm" value="أقرب مول بياس">
+                                    <input type="text" id="svc3-desc" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm" value="كل ما تحتاجه من قطع الغيار في مكان واحد. مقارنة الأسعار والجودة.">
+                                </div>
+                            </div>
+                            <div class="bg-white/5 rounded-xl p-4 border border-white/10">
+                                <div class="flex items-center gap-3 mb-3">
+                                    <div class="w-10 h-10 bg-red-500/20 rounded-lg flex items-center justify-center">
+                                        <i class="fas fa-ambulance text-red-400"></i>
+                                    </div>
+                                    <span class="font-bold">الخدمة 4</span>
+                                </div>
+                                <div class="grid md:grid-cols-2 gap-4">
+                                    <input type="text" id="svc4-title" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm" value="استشارة وإنقاذ">
+                                    <input type="text" id="svc4-desc" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm" value="طوارئ على الطريق؟ نحن معك 24/7. خدمة إنقاذ سريعة وموثوقة.">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6 mb-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-info-circle text-primary"></i>
+                            عن التطبيق
+                        </h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">عنوان القسم</label>
+                                <input type="text" id="about-title" class="input-field w-full px-4 py-3 rounded-xl text-white" value="رحلتنا مع الدراجات النارية">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">النص الأول</label>
+                                <textarea id="about-text1" rows="3" class="input-field w-full px-4 py-3 rounded-xl text-white resize-none">موطوري Motorii هو حلم تحول إلى واقع. بدأنا برؤية بسيطة: جعل حياة سائقي الدراجات النارية في المغرب أسهل.</textarea>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">النص الثاني</label>
+                                <textarea id="about-text2" rows="3" class="input-field w-full px-4 py-3 rounded-xl text-white resize-none">من ورش التصليح إلى محطات الوقود، من قطع الغيار إلى خدمات الإنقاذ - كل ما تحتاجه على الطريق بين يديك.</textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-comment text-primary"></i>
+                            آراء المستخدمين (Testimonials)
+                        </h3>
+                        <div class="space-y-4" id="testimonials-editor">
+                            <div class="bg-white/5 rounded-xl p-4 border border-white/10">
+                                <div class="grid md:grid-cols-2 gap-4 mb-3">
+                                    <input type="text" id="test1-name" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm" value="عمر الفاسي">
+                                    <input type="text" id="test1-role" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm" value="سائق دراجة نارية - الرباط">
+                                </div>
+                                <textarea id="test1-text" rows="2" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm resize-none">أنقذني التطبيق أكثر من مرة! كنت عالقاً في الطريق السريع ووجدت أقرب ورشة في دقيقتين.</textarea>
+                            </div>
+                            <div class="bg-white/5 rounded-xl p-4 border border-white/10">
+                                <div class="grid md:grid-cols-2 gap-4 mb-3">
+                                    <input type="text" id="test2-name" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm" value="ياسين بنعلي">
+                                    <input type="text" id="test2-role" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm" value="مقاول - الدار البيضاء">
+                                </div>
+                                <textarea id="test2-text" rows="2" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm resize-none">واجهة سهلة جداً والخريطة تعمل حتى بدون إنترنت. أفضل تطبيق استخدمته.</textarea>
+                            </div>
+                            <div class="bg-white/5 rounded-xl p-4 border border-white/10">
+                                <div class="grid md:grid-cols-2 gap-4 mb-3">
+                                    <input type="text" id="test3-name" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm" value="محمد الحسني">
+                                    <input type="text" id="test3-role" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm" value="صاحب ورشة - مراكش">
+                                </div>
+                                <textarea id="test3-text" rows="2" class="input-field w-full px-4 py-2 rounded-xl text-white text-sm resize-none">زادت إيراداتي بنسبة 40% منذ انضمامي للتطبيق!</textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Colors Tab -->
+                <div id="tab-colors" class="tab-content hidden">
+                    <div class="glass rounded-2xl p-6 mb-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-palette text-primary"></i>
+                            نظام الألوان
+                        </h3>
+                        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-3">اللون الأساسي</label>
+                                <div class="flex items-center gap-3">
+                                    <input type="color" id="color-primary" value="#F26522" class="w-12 h-12 rounded-xl cursor-pointer border-0">
+                                    <input type="text" id="color-primary-text" value="#F26522" class="input-field flex-1 px-4 py-2 rounded-xl text-white text-sm font-mono">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-3">اللون الثانوي</label>
+                                <div class="flex items-center gap-3">
+                                    <input type="color" id="color-secondary" value="#1A1A2E" class="w-12 h-12 rounded-xl cursor-pointer border-0">
+                                    <input type="text" id="color-secondary-text" value="#1A1A2E" class="input-field flex-1 px-4 py-2 rounded-xl text-white text-sm font-mono">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-3">اللون المُكمّل</label>
+                                <div class="flex items-center gap-3">
+                                    <input type="color" id="color-accent" value="#FFD700" class="w-12 h-12 rounded-xl cursor-pointer border-0">
+                                    <input type="text" id="color-accent-text" value="#FFD700" class="input-field flex-1 px-4 py-2 rounded-xl text-white text-sm font-mono">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-3">لون الخلفية</label>
+                                <div class="flex items-center gap-3">
+                                    <input type="color" id="color-bg" value="#F8F9FA" class="w-12 h-12 rounded-xl cursor-pointer border-0">
+                                    <input type="text" id="color-bg-text" value="#F8F9FA" class="input-field flex-1 px-4 py-2 rounded-xl text-white text-sm font-mono">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-3">لون النص</label>
+                                <div class="flex items-center gap-3">
+                                    <input type="color" id="color-text" value="#1A1A2E" class="w-12 h-12 rounded-xl cursor-pointer border-0">
+                                    <input type="text" id="color-text-val" value="#1A1A2E" class="input-field flex-1 px-4 py-2 rounded-xl text-white text-sm font-mono">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-3">لون الأبيض</label>
+                                <div class="flex items-center gap-3">
+                                    <input type="color" id="color-white" value="#FFFFFF" class="w-12 h-12 rounded-xl cursor-pointer border-0">
+                                    <input type="text" id="color-white-text" value="#FFFFFF" class="input-field flex-1 px-4 py-2 rounded-xl text-white text-sm font-mono">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6 mb-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-image text-primary"></i>
+                            الصور والشعار
+                        </h3>
+                        <div class="grid md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-3">شعار الموقع (URL)</label>
+                                <input type="text" id="logo-url" class="input-field w-full px-4 py-3 rounded-xl text-white text-sm" placeholder="رابط الصورة أو اتركه فارغاً للأيقونة الافتراضية">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-3">صورة Hero (URL)</label>
+                                <input type="text" id="hero-image-url" class="input-field w-full px-4 py-3 rounded-xl text-white text-sm" placeholder="رابط صورة الخلفية">
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <label class="block text-sm font-medium text-gray-400 mb-3">أو ارفع صورة مباشرة</label>
+                            <div class="drag-area rounded-xl p-8 text-center cursor-pointer" onclick="document.getElementById('upload-image').click()">
+                                <i class="fas fa-cloud-upload-alt text-4xl text-primary/50 mb-3"></i>
+                                <p class="text-gray-400 text-sm">اسحب الصورة هنا أو اضغط للاختيار</p>
+                                <p class="text-gray-600 text-xs mt-1">PNG, JPG, WEBP (Max 5MB)</p>
+                            </div>
+                            <input type="file" id="upload-image" class="hidden" accept="image/*">
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-magic text-primary"></i>
+                            قوالب جاهزة
+                        </h3>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                            <button onclick="applyTheme('default')" class="p-4 rounded-xl border border-white/10 hover:border-primary transition-all text-center">
+                                <div class="w-full h-12 rounded-lg mb-2" style="background: linear-gradient(135deg, #F26522, #1A1A2E)"></div>
+                                <span class="text-sm font-medium">الافتراضي</span>
+                            </button>
+                            <button onclick="applyTheme('dark')" class="p-4 rounded-xl border border-white/10 hover:border-primary transition-all text-center">
+                                <div class="w-full h-12 rounded-lg mb-2" style="background: linear-gradient(135deg, #FF6B35, #2D2D2D)"></div>
+                                <span class="text-sm font-medium">داكن</span>
+                            </button>
+                            <button onclick="applyTheme('blue')" class="p-4 rounded-xl border border-white/10 hover:border-primary transition-all text-center">
+                                <div class="w-full h-12 rounded-lg mb-2" style="background: linear-gradient(135deg, #2563EB, #1E3A5F)"></div>
+                                <span class="text-sm font-medium">أزرقي</span>
+                            </button>
+                            <button onclick="applyTheme('green')" class="p-4 rounded-xl border border-white/10 hover:border-primary transition-all text-center">
+                                <div class="w-full h-12 rounded-lg mb-2" style="background: linear-gradient(135deg, #059669, #064E3B)"></div>
+                                <span class="text-sm font-medium">أخضر</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Links Tab -->
+                <div id="tab-links" class="tab-content hidden">
+                    <div class="glass rounded-2xl p-6 mb-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i class="fab fa-apple text-primary"></i>
+                            App Store
+                        </h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">رابط التحميل</label>
+                                <input type="url" id="link-appstore" class="input-field w-full px-4 py-3 rounded-xl text-white" placeholder="https://apps.apple.com/...">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">نص الزر</label>
+                                <input type="text" id="text-appstore" class="input-field w-full px-4 py-3 rounded-xl text-white" value="App Store">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6 mb-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i class="fab fa-google-play text-primary"></i>
+                            Google Play
+                        </h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">رابط التحميل</label>
+                                <input type="url" id="link-playstore" class="input-field w-full px-4 py-3 rounded-xl text-white" placeholder="https://play.google.com/...">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">نص الزر</label>
+                                <input type="text" id="text-playstore" class="input-field w-full px-4 py-3 rounded-xl text-white" value="Google Play">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6 mb-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i class="fab fa-whatsapp text-primary"></i>
+                            واتساب
+                        </h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">رقم الهاتف (مع رمز الدولة)</label>
+                                <input type="text" id="link-whatsapp" class="input-field w-full px-4 py-3 rounded-xl text-white" value="212600000000" placeholder="212600000000">
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <label class="switch">
+                                    <input type="checkbox" id="show-whatsapp" checked>
+                                    <span class="slider"></span>
+                                </label>
+                                <span class="text-sm">إظهار زر واتساب العائم</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-share-alt text-primary"></i>
+                            وسائل التواصل الاجتماعي
+                        </h3>
+                        <div class="grid md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">Facebook</label>
+                                <input type="url" id="social-facebook" class="input-field w-full px-4 py-3 rounded-xl text-white" placeholder="https://facebook.com/...">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">Instagram</label>
+                                <input type="url" id="social-instagram" class="input-field w-full px-4 py-3 rounded-xl text-white" placeholder="https://instagram.com/...">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">Twitter / X</label>
+                                <input type="url" id="social-twitter" class="input-field w-full px-4 py-3 rounded-xl text-white" placeholder="https://twitter.com/...">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">YouTube</label>
+                                <input type="url" id="social-youtube" class="input-field w-full px-4 py-3 rounded-xl text-white" placeholder="https://youtube.com/...">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stats Tab -->
+                <div id="tab-stats" class="tab-content hidden">
+                    <div class="glass rounded-2xl p-6 mb-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-chart-pie text-primary"></i>
+                            تعديل الإحصائيات المعروضة
+                        </h3>
+                        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">المستخدمين النشطين</label>
+                                <input type="number" id="stat-users-input" class="input-field w-full px-4 py-3 rounded-xl text-white" value="10000">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">عدد المواقع</label>
+                                <input type="number" id="stat-locations-input" class="input-field w-full px-4 py-3 rounded-xl text-white" value="500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">عدد المدن</label>
+                                <input type="number" id="stat-cities-input" class="input-field w-full px-4 py-3 rounded-xl text-white" value="50">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">نسبة الرضا (%)</label>
+                                <input type="number" id="stat-satisfaction-input" class="input-field w-full px-4 py-3 rounded-xl text-white" value="98" min="0" max="100">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">عدد التحميلات</label>
+                                <input type="number" id="stat-downloads-input" class="input-field w-full px-4 py-3 rounded-xl text-white" value="8150">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">متوسط التقييم</label>
+                                <input type="number" id="stat-rating-input" class="input-field w-full px-4 py-3 rounded-xl text-white" value="4.8" min="0" max="5" step="0.1">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-chart-line text-primary"></i>
+                            بيانات الرسم البياني (زيارات الأسبوع)
+                        </h3>
+                        <div class="grid grid-cols-7 gap-3" id="chart-data-inputs">
+                            <div>
+                                <label class="block text-xs text-gray-500 mb-1">السبت</label>
+                                <input type="number" class="chart-day input-field w-full px-2 py-2 rounded-lg text-white text-center text-sm" value="120">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-500 mb-1">الأحد</label>
+                                <input type="number" class="chart-day input-field w-full px-2 py-2 rounded-lg text-white text-center text-sm" value="190">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-500 mb-1">الإثنين</label>
+                                <input type="number" class="chart-day input-field w-full px-2 py-2 rounded-lg text-white text-center text-sm" value="300">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-500 mb-1">الثلاثاء</label>
+                                <input type="number" class="chart-day input-field w-full px-2 py-2 rounded-lg text-white text-center text-sm" value="250">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-500 mb-1">الأربعاء</label>
+                                <input type="number" class="chart-day input-field w-full px-2 py-2 rounded-lg text-white text-center text-sm" value="320">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-500 mb-1">الخميس</label>
+                                <input type="number" class="chart-day input-field w-full px-2 py-2 rounded-lg text-white text-center text-sm" value="280">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-500 mb-1">الجمعة</label>
+                                <input type="number" class="chart-day input-field w-full px-2 py-2 rounded-lg text-white text-center text-sm" value="350">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Messages Tab -->
+                <div id="tab-messages" class="tab-content hidden">
+                    <div class="glass rounded-2xl p-6">
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="text-lg font-bold flex items-center gap-2">
+                                <i class="fas fa-inbox text-primary"></i>
+                                صندوق الوارد
+                            </h3>
+                            <div class="flex gap-2">
+                                <button onclick="clearAllMessages()" class="text-red-400 hover:text-red-300 text-sm px-3 py-2 rounded-lg hover:bg-red-500/10 transition-colors">
+                                    <i class="fas fa-trash-alt"></i>
+                                    مسح الكل
+                                </button>
+                                <button onclick="addDemoMessages()" class="text-primary hover:text-orange-300 text-sm px-3 py-2 rounded-lg hover:bg-primary/10 transition-colors">
+                                    <i class="fas fa-plus"></i>
+                                    رسائل تجريبية
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="messages-list" class="space-y-3">
+                            <!-- Messages will be loaded here -->
+                        </div>
+
+                        <div id="no-messages" class="text-center py-12 hidden">
+                            <i class="fas fa-inbox text-6xl text-white/10 mb-4"></i>
+                            <p class="text-gray-500">لا توجد رسائل حالياً</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Preview Tab -->
+                <div id="tab-preview" class="tab-content hidden">
+                    <div class="glass rounded-2xl p-6">
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="text-lg font-bold flex items-center gap-2">
+                                <i class="fas fa-eye text-primary"></i>
+                                معاينة الموقع
+                            </h3>
+                            <div class="flex gap-2">
+                                <button onclick="setPreviewSize('mobile')" class="preview-size-btn px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-sm transition-colors" data-size="mobile">
+                                    <i class="fas fa-mobile-alt"></i>
+                                </button>
+                                <button onclick="setPreviewSize('tablet')" class="preview-size-btn px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-sm transition-colors" data-size="tablet">
+                                    <i class="fas fa-tablet-alt"></i>
+                                </button>
+                                <button onclick="setPreviewSize('desktop')" class="preview-size-btn px-3 py-2 rounded-lg bg-primary text-white text-sm transition-colors" data-size="desktop">
+                                    <i class="fas fa-desktop"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="bg-gray-900 rounded-2xl p-4 flex justify-center overflow-hidden">
+                            <iframe id="preview-frame" src="motorii_website.html" class="preview-frame transition-all duration-500" style="width: 100%; height: 700px;"></iframe>
+                        </div>
+
+                        <div class="mt-4 flex justify-center gap-4">
+                            <a href="motorii_website.html" target="_blank" class="bg-primary hover:bg-orange-600 text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 transition-colors">
+                                <i class="fas fa-external-link-alt"></i>
+                                فتح في نافذة جديدة
+                            </a>
+                            <button onclick="refreshPreview()" class="bg-white/5 hover:bg-white/10 text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 transition-colors">
+                                <i class="fas fa-sync-alt"></i>
+                                تحديث
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Settings Tab -->
+                <div id="tab-settings" class="tab-content hidden">
+                    <div class="glass rounded-2xl p-6 mb-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-cog text-primary"></i>
+                            إعدادات الموقع
+                        </h3>
+
+                        <div class="space-y-6">
+                            <div class="flex items-center justify-between p-4 bg-white/5 rounded-xl">
+                                <div>
+                                    <div class="font-bold">وضع الصيانة</div>
+                                    <div class="text-sm text-gray-500">إظهار صفحة "قريباً" للزوار</div>
+                                </div>
+                                <label class="switch">
+                                    <input type="checkbox" id="maintenance-mode">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <div class="flex items-center justify-between p-4 bg-white/5 rounded-xl">
+                                <div>
+                                    <div class="font-bold">تفعيل العدادات المتحركة</div>
+                                    <div class="text-sm text-gray-500">تأثير العد التنازلي للأرقام</div>
+                                </div>
+                                <label class="switch">
+                                    <input type="checkbox" id="enable-counters" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <div class="flex items-center justify-between p-4 bg-white/5 rounded-xl">
+                                <div>
+                                    <div class="font-bold">تفعيل AOS Animations</div>
+                                    <div class="text-sm text-gray-500">تأثيرات الحركة عند التمرير</div>
+                                </div>
+                                <label class="switch">
+                                    <input type="checkbox" id="enable-aos" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <div class="flex items-center justify-between p-4 bg-white/5 rounded-xl">
+                                <div>
+                                    <div class="font-bold">إظهار زر واتساب</div>
+                                    <div class="text-sm text-gray-500">الزر العائم في الزاوية</div>
+                                </div>
+                                <label class="switch">
+                                    <input type="checkbox" id="show-whatsapp-setting" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6 mb-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2">
+                            <i class="fas fa-code text-primary"></i>
+                            SEO و Meta Tags
+                        </h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">عنوان الموقع (Title)</label>
+                                <input type="text" id="meta-title" class="input-field w-full px-4 py-3 rounded-xl text-white" value="موطوري Motorii - رفيقك على الطريق">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">الوصف (Description)</label>
+                                <textarea id="meta-desc" rows="2" class="input-field w-full px-4 py-3 rounded-xl text-white resize-none">أول تطبيق في المغرب يجمع كل خدمات الدراجات النارية في مكان واحد</textarea>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400 mb-2">الكلمات المفتاحية (Keywords)</label>
+                                <input type="text" id="meta-keywords" class="input-field w-full px-4 py-3 rounded-xl text-white" value="موطوري, Motorii, دراجات نارية, المغرب">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2 text-red-400">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            منطقة الخطر
+                        </h3>
+                        <div class="space-y-4">
+                            <div class="flex items-center justify-between p-4 bg-red-500/10 border border-red-500/20 rounded-xl">
+                                <div>
+                                    <div class="font-bold text-red-400">إعادة تعيين جميع البيانات</div>
+                                    <div class="text-sm text-gray-500">سيتم حذف كل التخصيصات وإعادة الموقع للوضع الافتراضي</div>
+                                </div>
+                                <button onclick="resetAllData()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-xl text-sm font-bold transition-colors">
+                                    إعادة تعيين
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-6 left-6 z-50 space-y-3"></div>
+
+    <script>
+        // ===== DATA MANAGEMENT =====
+        const defaultData = {
+            content: {
+                hero: { title: 'موطوري', subtitle: 'رفيقك على الطريق', desc: 'أول تطبيق في المغرب يجمع كل خدمات الدراجات النارية في مكان واحد. اعثر على أقرب ورشة، محطة وقود، أو قطع غيار بضغطة زر.' },
+                services: [
+                    { title: 'أقرب بومية تليصانص', desc: 'اعثر على أقرب ورشة تصليح في ثوانٍ. تقييمات حقيقية من مستخدمين آخرين.' },
+                    { title: 'أقرب محطة بنزين', desc: 'لا تبقى عالقاً - اعثر على الوقود القريب منك مع أسعار محدّثة.' },
+                    { title: 'أقرب مول بياس', desc: 'كل ما تحتاجه من قطع الغيار في مكان واحد. مقارنة الأسعار والجودة.' },
+                    { title: 'استشارة وإنقاذ', desc: 'طوارئ على الطريق؟ نحن معك 24/7. خدمة إنقاذ سريعة وموثوقة.' }
+                ],
+                about: { title: 'رحلتنا مع الدراجات النارية', text1: 'موطوري Motorii هو حلم تحول إلى واقع.', text2: 'من ورش التصليح إلى محطات الوقود.' },
+                testimonials: [
+                    { name: 'عمر الفاسي', role: 'سائق دراجة نارية - الرباط', text: 'أنقذني التطبيق أكثر من مرة!' },
+                    { name: 'ياسين بنعلي', role: 'مقاول - الدار البيضاء', text: 'واجهة سهلة جداً والخريطة تعمل حتى بدون إنترنت.' },
+                    { name: 'محمد الحسني', role: 'صاحب ورشة - مراكش', text: 'زادت إيراداتي بنسبة 40% منذ انضمامي!' }
+                ]
+            },
+            colors: {
+                primary: '#F26522',
+                secondary: '#1A1A2E',
+                accent: '#FFD700',
+                bg: '#F8F9FA',
+                text: '#1A1A2E',
+                white: '#FFFFFF'
+            },
+            links: {
+                appStore: '',
+                playStore: '',
+                whatsapp: '212600000000',
+                social: { facebook: '', instagram: '', twitter: '', youtube: '' }
+            },
+            stats: {
+                users: 10000,
+                locations: 500,
+                cities: 50,
+                satisfaction: 98,
+                downloads: 8150,
+                rating: 4.8,
+                visitsChart: [120, 190, 300, 250, 320, 280, 350]
+            },
+            settings: {
+                maintenanceMode: false,
+                enableCounters: true,
+                enableAOS: true,
+                showWhatsApp: true,
+                metaTitle: 'موطوري Motorii - رفيقك على الطريق',
+                metaDesc: 'أول تطبيق في المغرب يجمع كل خدمات الدراجات النارية في مكان واحد',
+                metaKeywords: 'موطوري, Motorii, دراجات نارية, المغرب'
+            },
+            messages: []
+        };
+
+        function loadData() {
+            const saved = localStorage.getItem('motorii_dashboard_data');
+            if (saved) {
+                try { return JSON.parse(saved); } catch(e) {}
+            }
+            return JSON.parse(JSON.stringify(defaultData));
+        }
+
+        function saveData(data) {
+            localStorage.setItem('motorii_dashboard_data', JSON.stringify(data));
+            localStorage.setItem('motorii_site_data', JSON.stringify(data));
+        }
+
+        let data = loadData();
+
+        // ===== TABS =====
+        function showTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById('tab-' + tabName).classList.remove('hidden');
+            document.querySelectorAll('.sidebar-link').forEach(el => {
+                el.classList.remove('active', 'text-white');
+                el.classList.add('text-gray-400');
+            });
+            const activeLink = document.querySelector('[data-tab="' + tabName + '"]');
+            if (activeLink) {
+                activeLink.classList.add('active', 'text-white');
+                activeLink.classList.remove('text-gray-400');
+            }
+
+            const titles = {
+                overview: 'نظرة عامة',
+                content: 'تعديل المحتوى',
+                colors: 'الألوان والتصميم',
+                links: 'الروابط والتحميل',
+                stats: 'الإحصائيات',
+                messages: 'رسائل التواصل',
+                preview: 'معاينة الموقع',
+                settings: 'الإعدادات'
+            };
+            document.getElementById('page-title').textContent = titles[tabName] || '';
+
+            if (tabName === 'preview') refreshPreview();
+            if (tabName === 'messages') renderMessages();
+
+            // Close mobile sidebar
+            if (window.innerWidth < 1024) {
+                document.getElementById('sidebar').classList.add('translate-x-full');
+                document.getElementById('sidebar-overlay').classList.add('hidden');
+            }
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            sidebar.classList.toggle('translate-x-full');
+            overlay.classList.toggle('hidden');
+        }
+
+        // ===== TOAST =====
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-green-500',
+                error: 'bg-red-500',
+                info: 'bg-blue-500',
+                warning: 'bg-yellow-500'
+            };
+            const icons = {
+                success: 'fa-check-circle',
+                error: 'fa-times-circle',
+                info: 'fa-info-circle',
+                warning: 'fa-exclamation-circle'
+            };
+            toast.className = `toast ${colors[type]} text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3`;
+            toast.innerHTML = `<i class="fas ${icons[type]}"></i><span class="font-medium">${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100%)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // ===== SAVE ALL =====
+        function saveAllChanges() {
+            // Content
+            data.content.hero.title = document.getElementById('hero-title').value;
+            data.content.hero.subtitle = document.getElementById('hero-subtitle').value;
+            data.content.hero.desc = document.getElementById('hero-desc').value;
+
+            data.content.services[0].title = document.getElementById('svc1-title').value;
+            data.content.services[0].desc = document.getElementById('svc1-desc').value;
+            data.content.services[1].title = document.getElementById('svc2-title').value;
+            data.content.services[1].desc = document.getElementById('svc2-desc').value;
+            data.content.services[2].title = document.getElementById('svc3-title').value;
+            data.content.services[2].desc = document.getElementById('svc3-desc').value;
+            data.content.services[3].title = document.getElementById('svc4-title').value;
+            data.content.services[3].desc = document.getElementById('svc4-desc').value;
+
+            data.content.about.title = document.getElementById('about-title').value;
+            data.content.about.text1 = document.getElementById('about-text1').value;
+            data.content.about.text2 = document.getElementById('about-text2').value;
+
+            data.content.testimonials[0].name = document.getElementById('test1-name').value;
+            data.content.testimonials[0].role = document.getElementById('test1-role').value;
+            data.content.testimonials[0].text = document.getElementById('test1-text').value;
+            data.content.testimonials[1].name = document.getElementById('test2-name').value;
+            data.content.testimonials[1].role = document.getElementById('test2-role').value;
+            data.content.testimonials[1].text = document.getElementById('test2-text').value;
+            data.content.testimonials[2].name = document.getElementById('test3-name').value;
+            data.content.testimonials[2].role = document.getElementById('test3-role').value;
+            data.content.testimonials[2].text = document.getElementById('test3-text').value;
+
+            // Colors
+            data.colors.primary = document.getElementById('color-primary').value;
+            data.colors.secondary = document.getElementById('color-secondary').value;
+            data.colors.accent = document.getElementById('color-accent').value;
+            data.colors.bg = document.getElementById('color-bg').value;
+            data.colors.text = document.getElementById('color-text').value;
+            data.colors.white = document.getElementById('color-white').value;
+
+            // Links
+            data.links.appStore = document.getElementById('link-appstore').value;
+            data.links.playStore = document.getElementById('link-playstore').value;
+            data.links.whatsapp = document.getElementById('link-whatsapp').value;
+            data.links.social.facebook = document.getElementById('social-facebook').value;
+            data.links.social.instagram = document.getElementById('social-instagram').value;
+            data.links.social.twitter = document.getElementById('social-twitter').value;
+            data.links.social.youtube = document.getElementById('social-youtube').value;
+
+            // Stats
+            data.stats.users = parseInt(document.getElementById('stat-users-input').value) || 0;
+            data.stats.locations = parseInt(document.getElementById('stat-locations-input').value) || 0;
+            data.stats.cities = parseInt(document.getElementById('stat-cities-input').value) || 0;
+            data.stats.satisfaction = parseInt(document.getElementById('stat-satisfaction-input').value) || 0;
+            data.stats.downloads = parseInt(document.getElementById('stat-downloads-input').value) || 0;
+            data.stats.rating = parseFloat(document.getElementById('stat-rating-input').value) || 0;
+
+            const chartInputs = document.querySelectorAll('.chart-day');
+            data.stats.visitsChart = Array.from(chartInputs).map(i => parseInt(i.value) || 0);
+
+            // Settings
+            data.settings.maintenanceMode = document.getElementById('maintenance-mode').checked;
+            data.settings.enableCounters = document.getElementById('enable-counters').checked;
+            data.settings.enableAOS = document.getElementById('enable-aos').checked;
+            data.settings.showWhatsApp = document.getElementById('show-whatsapp-setting').checked;
+            data.settings.metaTitle = document.getElementById('meta-title').value;
+            data.settings.metaDesc = document.getElementById('meta-desc').value;
+            data.settings.metaKeywords = document.getElementById('meta-keywords').value;
+
+            saveData(data);
+            updateOverviewStats();
+            updateCharts();
+            showToast('تم حفظ جميع التغييرات بنجاح!');
+            refreshPreview();
+        }
+
+        // ===== OVERVIEW STATS =====
+        function updateOverviewStats() {
+            document.getElementById('stat-users').textContent = data.stats.users.toLocaleString('ar-MA');
+            document.getElementById('stat-locations').textContent = data.stats.locations.toLocaleString('ar-MA');
+            document.getElementById('stat-downloads').textContent = data.stats.downloads.toLocaleString('ar-MA');
+            document.getElementById('stat-rating').textContent = data.stats.rating;
+        }
+
+        // ===== CHARTS =====
+        let visitsChart, servicesChart;
+
+        function initCharts() {
+            const ctx1 = document.getElementById('visitsChart').getContext('2d');
+            visitsChart = new Chart(ctx1, {
+                type: 'line',
+                data: {
+                    labels: ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'],
+                    datasets: [{
+                        label: 'الزيارات',
+                        data: data.stats.visitsChart,
+                        borderColor: '#F26522',
+                        backgroundColor: 'rgba(242, 101, 34, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#F26522',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255,255,255,0.05)' },
+                            ticks: { color: '#9CA3AF' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#9CA3AF' }
+                        }
+                    }
+                }
+            });
+
+            const ctx2 = document.getElementById('servicesChart').getContext('2d');
+            servicesChart = new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: ['بومية', 'بنزين', 'قطع غيار', 'إنقاذ'],
+                    datasets: [{
+                        data: [45, 25, 20, 10],
+                        backgroundColor: ['#F26522', '#3B82F6', '#10B981', '#EF4444'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: '#9CA3AF', padding: 20, font: { family: 'Cairo' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateCharts() {
+            if (visitsChart) {
+                visitsChart.data.datasets[0].data = data.stats.visitsChart;
+                visitsChart.update();
+            }
+        }
+
+        // ===== COLOR SYNC =====
+        function syncColors() {
+            const pairs = [
+                ['color-primary', 'color-primary-text'],
+                ['color-secondary', 'color-secondary-text'],
+                ['color-accent', 'color-accent-text'],
+                ['color-bg', 'color-bg-text'],
+                ['color-text', 'color-text-val'],
+                ['color-white', 'color-white-text']
+            ];
+            pairs.forEach(([picker, text]) => {
+                const p = document.getElementById(picker);
+                const t = document.getElementById(text);
+                if (p && t) {
+                    p.addEventListener('input', () => t.value = p.value);
+                    t.addEventListener('input', () => p.value = t.value);
+                }
+            });
+        }
+
+        // ===== THEMES =====
+        function applyTheme(theme) {
+            const themes = {
+                default: { primary: '#F26522', secondary: '#1A1A2E', accent: '#FFD700', bg: '#F8F9FA', text: '#1A1A2E', white: '#FFFFFF' },
+                dark: { primary: '#FF6B35', secondary: '#2D2D2D', accent: '#FFA500', bg: '#1A1A1A', text: '#FFFFFF', white: '#2D2D2D' },
+                blue: { primary: '#2563EB', secondary: '#1E3A5F', accent: '#60A5FA', bg: '#F0F9FF', text: '#1E3A5F', white: '#FFFFFF' },
+                green: { primary: '#059669', secondary: '#064E3B', accent: '#34D399', bg: '#ECFDF5', text: '#064E3B', white: '#FFFFFF' }
+            };
+            const t = themes[theme];
+            if (!t) return;
+            document.getElementById('color-primary').value = t.primary;
+            document.getElementById('color-primary-text').value = t.primary;
+            document.getElementById('color-secondary').value = t.secondary;
+            document.getElementById('color-secondary-text').value = t.secondary;
+            document.getElementById('color-accent').value = t.accent;
+            document.getElementById('color-accent-text').value = t.accent;
+            document.getElementById('color-bg').value = t.bg;
+            document.getElementById('color-bg-text').value = t.bg;
+            document.getElementById('color-text').value = t.text;
+            document.getElementById('color-text-val').value = t.text;
+            document.getElementById('color-white').value = t.white;
+            document.getElementById('color-white-text').value = t.white;
+            showToast(`تم تطبيق القالب: ${theme === 'default' ? 'الافتراضي' : theme === 'dark' ? 'داكن' : theme === 'blue' ? 'أزرقي' : 'أخضر'}`);
+        }
+
+        // ===== MESSAGES =====
+        function renderMessages() {
+            const list = document.getElementById('messages-list');
+            const noMsg = document.getElementById('no-messages');
+            const badge = document.getElementById('msg-badge');
+
+            if (!data.messages || data.messages.length === 0) {
+                list.innerHTML = '';
+                noMsg.classList.remove('hidden');
+                badge.classList.add('hidden');
+                return;
+            }
+
+            noMsg.classList.add('hidden');
+            badge.textContent = data.messages.length;
+            badge.classList.remove('hidden');
+
+            list.innerHTML = data.messages.map((msg, i) => `
+                <div class="bg-white/5 rounded-xl p-4 border border-white/10 hover:border-primary/30 transition-colors">
+                    <div class="flex items-start justify-between gap-4">
+                        <div class="flex items-start gap-3 flex-1 min-w-0">
+                            <div class="w-10 h-10 bg-primary/20 rounded-lg flex items-center justify-center flex-shrink-0">
+                                <span class="text-primary font-bold">${msg.name.charAt(0)}</span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-3 mb-1">
+                                    <span class="font-bold text-sm">${msg.name}</span>
+                                    <span class="text-gray-500 text-xs">${msg.email}</span>
+                                </div>
+                                <p class="text-gray-300 text-sm leading-relaxed">${msg.message}</p>
+                                <div class="text-gray-600 text-xs mt-2">${msg.date}</div>
+                            </div>
+                        </div>
+                        <button onclick="deleteMessage(${i})" class="text-red-400 hover:text-red-300 p-2 rounded-lg hover:bg-red-500/10 transition-colors flex-shrink-0">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function deleteMessage(index) {
+            data.messages.splice(index, 1);
+            saveData(data);
+            renderMessages();
+            showToast('تم حذف الرسالة');
+        }
+
+        function clearAllMessages() {
+            if (!confirm('هل أنت متأكد من حذف جميع الرسائل؟')) return;
+            data.messages = [];
+            saveData(data);
+            renderMessages();
+            showToast('تم حذف جميع الرسائل');
+        }
+
+        function addDemoMessages() {
+            const demos = [
+                { name: 'أحمد المراكشي', email: 'ahmed@email.com', message: 'مرحباً، أريد الإعلان عن ورشتي في التطبيق. كيف يمكنني ذلك؟', date: 'منذ 5 دقائق' },
+                { name: 'فاطمة الزهراء', email: 'fatima@email.com', message: 'التطبيق رائع جداً! هل يمكن إضافة خدمة تأجير الدراجات النارية؟', date: 'منذ ساعة' },
+                { name: 'كريم بنصالح', email: 'karim@email.com', message: 'واجهت مشكلة في تحديد الموقع على الخريطة، هل يمكن المساعدة؟', date: 'منذ 3 ساعات' }
+            ];
+            data.messages = [...data.messages, ...demos];
+            saveData(data);
+            renderMessages();
+            showToast('تم إضافة رسائل تجريبية');
+        }
+
+        // ===== PREVIEW =====
+        function refreshPreview() {
+            const frame = document.getElementById('preview-frame');
+            frame.src = frame.src;
+        }
+
+        function setPreviewSize(size) {
+            const frame = document.getElementById('preview-frame');
+            const sizes = { mobile: '375px', tablet: '768px', desktop: '100%' };
+            frame.style.width = sizes[size] || '100%';
+            document.querySelectorAll('.preview-size-btn').forEach(btn => {
+                btn.classList.remove('bg-primary', 'text-white');
+                btn.classList.add('bg-white/5');
+            });
+            document.querySelector(`[data-size="${size}"]`).classList.add('bg-primary', 'text-white');
+            document.querySelector(`[data-size="${size}"]`).classList.remove('bg-white/5');
+        }
+
+        // ===== EXPORT / IMPORT =====
+        function exportData() {
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `motorii-backup-${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('تم تصدير البيانات بنجاح');
+        }
+
+        function importData(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    data = imported;
+                    saveData(data);
+                    populateAllFields();
+                    updateOverviewStats();
+                    updateCharts();
+                    renderMessages();
+                    showToast('تم استيراد البيانات بنجاح!');
+                    refreshPreview();
+                } catch (err) {
+                    showToast('خطأ في قراءة الملف', 'error');
+                }
+            };
+            reader.readAsText(file);
+            input.value = '';
+        }
+
+        // ===== RESET =====
+        function resetAllData() {
+            if (!confirm('هل أنت متأكد؟ سيتم حذف كل التخصيصات وإعادة الموقع للوضع الافتراضي!')) return;
+            data = JSON.parse(JSON.stringify(defaultData));
+            saveData(data);
+            populateAllFields();
+            updateOverviewStats();
+            updateCharts();
+            renderMessages();
+            showToast('تم إعادة تعيين جميع البيانات');
+            refreshPreview();
+        }
+
+        // ===== POPULATE FIELDS =====
+        function populateAllFields() {
+            // Content
+            document.getElementById('hero-title').value = data.content.hero.title;
+            document.getElementById('hero-subtitle').value = data.content.hero.subtitle;
+            document.getElementById('hero-desc').value = data.content.hero.desc;
+
+            document.getElementById('svc1-title').value = data.content.services[0].title;
+            document.getElementById('svc1-desc').value = data.content.services[0].desc;
+            document.getElementById('svc2-title').value = data.content.services[1].title;
+            document.getElementById('svc2-desc').value = data.content.services[1].desc;
+            document.getElementById('svc3-title').value = data.content.services[2].title;
+            document.getElementById('svc3-desc').value = data.content.services[2].desc;
+            document.getElementById('svc4-title').value = data.content.services[3].title;
+            document.getElementById('svc4-desc').value = data.content.services[3].desc;
+
+            document.getElementById('about-title').value = data.content.about.title;
+            document.getElementById('about-text1').value = data.content.about.text1;
+            document.getElementById('about-text2').value = data.content.about.text2;
+
+            document.getElementById('test1-name').value = data.content.testimonials[0].name;
+            document.getElementById('test1-role').value = data.content.testimonials[0].role;
+            document.getElementById('test1-text').value = data.content.testimonials[0].text;
+            document.getElementById('test2-name').value = data.content.testimonials[1].name;
+            document.getElementById('test2-role').value = data.content.testimonials[1].role;
+            document.getElementById('test2-text').value = data.content.testimonials[1].text;
+            document.getElementById('test3-name').value = data.content.testimonials[2].name;
+            document.getElementById('test3-role').value = data.content.testimonials[2].role;
+            document.getElementById('test3-text').value = data.content.testimonials[2].text;
+
+            // Colors
+            document.getElementById('color-primary').value = data.colors.primary;
+            document.getElementById('color-primary-text').value = data.colors.primary;
+            document.getElementById('color-secondary').value = data.colors.secondary;
+            document.getElementById('color-secondary-text').value = data.colors.secondary;
+            document.getElementById('color-accent').value = data.colors.accent;
+            document.getElementById('color-accent-text').value = data.colors.accent;
+            document.getElementById('color-bg').value = data.colors.bg;
+            document.getElementById('color-bg-text').value = data.colors.bg;
+            document.getElementById('color-text').value = data.colors.text;
+            document.getElementById('color-text-val').value = data.colors.text;
+            document.getElementById('color-white').value = data.colors.white;
+            document.getElementById('color-white-text').value = data.colors.white;
+
+            // Links
+            document.getElementById('link-appstore').value = data.links.appStore;
+            document.getElementById('link-playstore').value = data.links.playStore;
+            document.getElementById('link-whatsapp').value = data.links.whatsapp;
+            document.getElementById('social-facebook').value = data.links.social.facebook;
+            document.getElementById('social-instagram').value = data.links.social.instagram;
+            document.getElementById('social-twitter').value = data.links.social.twitter;
+            document.getElementById('social-youtube').value = data.links.social.youtube;
+
+            // Stats
+            document.getElementById('stat-users-input').value = data.stats.users;
+            document.getElementById('stat-locations-input').value = data.stats.locations;
+            document.getElementById('stat-cities-input').value = data.stats.cities;
+            document.getElementById('stat-satisfaction-input').value = data.stats.satisfaction;
+            document.getElementById('stat-downloads-input').value = data.stats.downloads;
+            document.getElementById('stat-rating-input').value = data.stats.rating;
+
+            const chartInputs = document.querySelectorAll('.chart-day');
+            chartInputs.forEach((input, i) => {
+                if (data.stats.visitsChart[i] !== undefined) input.value = data.stats.visitsChart[i];
+            });
+
+            // Settings
+            document.getElementById('maintenance-mode').checked = data.settings.maintenanceMode;
+            document.getElementById('enable-counters').checked = data.settings.enableCounters;
+            document.getElementById('enable-aos').checked = data.settings.enableAOS;
+            document.getElementById('show-whatsapp-setting').checked = data.settings.showWhatsApp;
+            document.getElementById('meta-title').value = data.settings.metaTitle;
+            document.getElementById('meta-desc').value = data.settings.metaDesc;
+            document.getElementById('meta-keywords').value = data.settings.metaKeywords;
+        }
+
+        // ===== INIT =====
+        document.addEventListener('DOMContentLoaded', () => {
+            AOS.init({ duration: 600, once: true });
+            populateAllFields();
+            updateOverviewStats();
+            initCharts();
+            renderMessages();
+            syncColors();
+
+            // Auto-save on input change (debounced)
+            let timeout;
+            document.querySelectorAll('input, textarea').forEach(input => {
+                input.addEventListener('change', () => {
+                    clearTimeout(timeout);
+                    timeout = setTimeout(saveAllChanges, 500);
+                });
+            });
+        });
+
+
+        // ===== BACKEND SYNC (Dashboard <-> Website) =====
+        const API_BASE_URL = window.location.hostname === 'localhost' 
+            ? 'http://localhost:5000/api' 
+            : `${window.location.origin}/api`;
+
+        async function syncToBackend() {
+            const payload = {
+                content: data.content,
+                colors: data.colors,
+                links: data.links,
+                stats: data.stats,
+                settings: data.settings
+            };
+            try {
+                const response = await fetch(`${API_BASE_URL}/site-data`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showToast('✅ تم المزامنة مع الخادم بنجاح!');
+                    return true;
+                }
+            } catch (error) {
+                showToast('💾 تم الحفظ محلياً فقط (الخادم غير متصل)', 'info');
+            }
+            return false;
+        }
+
+        // Override saveAllChanges to include backend sync
+        const originalSaveAllChanges = saveAllChanges;
+        saveAllChanges = async function() {
+            // Run original save logic
+            originalSaveAllChanges();
+            // Sync to backend
+            await syncToBackend();
+            refreshPreview();
+        };
+
+        // Auto-sync every 30 seconds
+        setInterval(() => {
+            if (document.visibilityState === 'visible') syncToBackend();
+        }, 30000);
+    </script>
+</body>
+</html>
